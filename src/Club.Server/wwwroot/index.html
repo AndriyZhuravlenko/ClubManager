@@ -3,16 +3,49 @@
 <head>
 <meta charset="utf-8">
 <title>Club Manager — панель адміністратора</title>
+<script>
+  try { if (localStorage.getItem('club.theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch {}
+</script>
 <style>
-  body { font-family: Segoe UI, Arial, sans-serif; margin: 0; background: #f5f5f4; color: #1c1917; }
+  /* ---------- Теми: усі кольори — змінні, темна тема лише перевизначає їх ---------- */
+  :root {
+    --bg: #f5f5f4; --surface: #ffffff; --surface-2: #fafaf9; --surface-3: #f5f5f4;
+    --text: #1c1917; --text-2: #44403c; --muted: #78716c;
+    --border: #e7e5e4; --border-strong: #d6d3d1;
+    --btn: #ffffff; --btn-hover: #f5f5f4;
+    --accent: #4f46e5; --accent-hover: #4338ca; --accent-soft: #eef2ff; --accent-text: #4338ca;
+    --danger: #dc2626; --danger-hover: #b91c1c; --danger-soft: #fef2f2; --danger-border: #fecaca;
+    --ok: #16a34a; --warn-bg: #fffbeb; --offline-bg: #f5f5f4;
+    --shadow: 0 1px 3px rgba(0,0,0,.08); --shadow-lg: 0 10px 30px rgba(0,0,0,.18);
+    --overlay: rgba(0,0,0,.4);
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #0f1115; --surface: #181b21; --surface-2: #1e222a; --surface-3: #232831;
+    --text: #e7e9ee; --text-2: #c3c8d2; --muted: #8b93a1;
+    --border: #2b313b; --border-strong: #3a414d;
+    --btn: #222730; --btn-hover: #2c323d;
+    --accent: #6366f1; --accent-hover: #818cf8; --accent-soft: #23264a; --accent-text: #a5b4fc;
+    --danger: #ef4444; --danger-hover: #f87171; --danger-soft: #2a1618; --danger-border: #5b2328;
+    --ok: #22c55e; --warn-bg: #2a2412; --offline-bg: #15171b;
+    --shadow: 0 1px 3px rgba(0,0,0,.5); --shadow-lg: 0 10px 30px rgba(0,0,0,.6);
+    --overlay: rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+
+  body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
   .wrap { padding: 16px 24px 32px; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 24px 0; flex-wrap: wrap; }
   h1 { font-size: 21px; margin: 0; }
   h2 { font-size: 17px; margin: 24px 0 10px; display: flex; gap: 12px; align-items: center; }
   h2:first-child { margin-top: 4px; }
-  table { border-collapse: collapse; width: 100%; background: #fff; }
-  th, td { border-bottom: 1px solid #e7e5e4; padding: 8px 10px; text-align: left; font-size: 14px; }
-  th { background: #fafaf9; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); }
+  th, td { border-bottom: 1px solid var(--border); padding: 9px 12px; text-align: left; font-size: 14px; }
+  th { background: var(--surface-2); font-weight: 600; color: var(--text-2); }
+  tr:last-child td { border-bottom: none; }
+  input, select, textarea { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input[type=checkbox] { accent-color: var(--accent); }
   .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; }
   .on  { background: #dcfce7; color: #166534; }
   .off { background: #e7e5e4; color: #57534e; }
@@ -24,13 +57,32 @@
   .cat-agent  { background: #ffedd5; color: #9a3412; }
   .cat-system { background: #e7e5e4; color: #44403c; }
   .cat-other  { background: #f5f5f4; color: #57534e; }
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
-  .filters select, .filters input { padding: 4px 6px; font-size: 13px; }
-  button { margin: 2px; padding: 4px 8px; font-size: 13px; cursor: pointer; }
-  button:disabled { cursor: default; }
-  .muted { color: #78716c; font-size: 12px; }
+  [data-theme="dark"] .on, [data-theme="dark"] .live.ok { background: #13301f; color: #86efac; }
+  [data-theme="dark"] .off, [data-theme="dark"] .cat-system, [data-theme="dark"] .cat-other { background: #2b313b; color: #c3c8d2; }
+  [data-theme="dark"] .busy, [data-theme="dark"] .cat-client { background: #172554; color: #93c5fd; }
+  [data-theme="dark"] .free, [data-theme="dark"] .live.poll { background: #3a2f0b; color: #fde68a; }
+  [data-theme="dark"] .bad, [data-theme="dark"] .live.down { background: #3b1518; color: #fca5a5; }
+  [data-theme="dark"] .cat-admin { background: #2e1065; color: #c4b5fd; }
+  [data-theme="dark"] .cat-agent { background: #3b1d0a; color: #fdba74; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+  .filters select, .filters input { padding: 5px 7px; font-size: 13px; }
+  .muted { color: var(--muted); font-size: 12px; }
   #events td { font-size: 13px; }
   .hidden { display: none !important; }
+
+  /* ---------- Кнопки: звичайна, основна (primary), небезпечна (danger), тиха (ghost) ---------- */
+  button { margin: 2px; padding: 6px 12px; font-size: 13px; cursor: pointer; font-family: inherit; line-height: 1.2;
+           border-radius: 7px; border: 1px solid var(--border-strong); background: var(--btn); color: var(--text);
+           transition: background .12s, border-color .12s, color .12s, transform .05s; }
+  button:hover:not(:disabled) { background: var(--btn-hover); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.danger { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
+  button.danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: #fff; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+  button.ghost:hover:not(:disabled) { background: var(--btn-hover); }
 
   /* Стан з'єднання і підсумок по клубу */
   .live { font-size: 12px; padding: 3px 10px; border-radius: 12px; white-space: nowrap; }
@@ -41,113 +93,163 @@
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 
   /* Вкладки */
-  nav { display: flex; gap: 2px; padding: 12px 24px 0; border-bottom: 1px solid #d6d3d1; flex-wrap: wrap; }
-  nav a { padding: 8px 16px; text-decoration: none; color: #44403c; font-size: 14px; border-radius: 8px 8px 0 0;
+  nav { display: flex; gap: 2px; padding: 12px 24px 0; border-bottom: 1px solid var(--border-strong); flex-wrap: wrap; }
+  nav a { padding: 8px 16px; text-decoration: none; color: var(--text-2); font-size: 14px; border-radius: 8px 8px 0 0;
           border: 1px solid transparent; border-bottom: none; margin-bottom: -1px; }
-  nav a:hover { background: #e7e5e4; }
-  nav a.active { background: #fff; border-color: #d6d3d1; color: #1c1917; font-weight: 600; }
+  nav a:hover { background: var(--btn-hover); }
+  nav a.active { background: var(--surface); border-color: var(--border-strong); color: var(--text); font-weight: 600; }
 
   /* Карта клубу */
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; padding: 8px 10px;
-             border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
-  .toolbar .sep { width: 1px; height: 22px; background: #e7e5e4; margin: 0 6px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; background: var(--surface); padding: 8px 10px;
+             border-radius: 10px; margin-bottom: 12px; font-size: 13px; box-shadow: var(--shadow); }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--border); margin: 0 6px; }
   .map { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-  .tile { position: relative; background: #fff; border-radius: 10px; padding: 12px 14px; border-top: 6px solid #a8a29e;
-          cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.08); min-height: 128px; user-select: none; }
-  .tile:hover { box-shadow: 0 3px 10px rgba(0,0,0,.14); }
-  .tile.sel { outline: 3px solid #2563eb; outline-offset: 1px; }
+  .tile { position: relative; background: var(--surface); border-radius: 12px; padding: 12px 14px; border-top: 6px solid #a8a29e;
+          cursor: pointer; box-shadow: var(--shadow); min-height: 128px; user-select: none; transition: box-shadow .15s, transform .15s; }
+  .tile:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+  .tile.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
   .tile .chk { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; cursor: pointer; }
   .tile .name { font-weight: 600; font-size: 16px; padding-right: 24px; }
   .tile .state { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; margin-top: 2px; }
   .tile .who { font-size: 13px; margin-top: 6px; min-height: 18px; }
   .tile .timer { font-size: 26px; font-variant-numeric: tabular-nums; margin-top: 4px; }
   .tile .timer.small { font-size: 15px; padding: 7px 0; }
-  .tile .timer.warn { color: #dc2626; }
-  .tile .meta { font-size: 11px; color: #78716c; margin-top: 4px; }
-  .st-free    { border-top-color: #22c55e; } .st-free .state    { color: #15803d; }
-  .st-busy    { border-top-color: #3b82f6; } .st-busy .state    { color: #1d4ed8; }
-  .st-paused  { border-top-color: #f59e0b; background: #fffbeb; } .st-paused .state { color: #b45309; }
-  .st-service { border-top-color: #8b5cf6; } .st-service .state { color: #6d28d9; }
-  .st-offline { border-top-color: #a8a29e; background: #f5f5f4; color: #78716c; } .st-offline .state { color: #57534e; }
+  .tile .timer.warn { color: var(--danger); }
+  .tile .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .st-free    { border-top-color: #22c55e; } .st-free .state    { color: #16a34a; }
+  .st-busy    { border-top-color: #3b82f6; } .st-busy .state    { color: #2563eb; }
+  .st-paused  { border-top-color: #f59e0b; background: var(--warn-bg); } .st-paused .state { color: #d97706; }
+  .st-service { border-top-color: #8b5cf6; } .st-service .state { color: #7c3aed; }
+  .st-offline { border-top-color: #a8a29e; background: var(--offline-bg); color: var(--muted); } .st-offline .state { color: var(--muted); }
+  [data-theme="dark"] .st-free .state { color: #4ade80; } [data-theme="dark"] .st-busy .state { color: #60a5fa; }
+  [data-theme="dark"] .st-paused .state { color: #fbbf24; } [data-theme="dark"] .st-service .state { color: #a78bfa; }
   .c-free { background: #22c55e; } .c-busy { background: #3b82f6; } .c-paused { background: #f59e0b; }
   .c-service { background: #8b5cf6; } .c-offline { background: #a8a29e; }
 
   /* Діалоги */
-  .dlg { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .dlg { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: center; justify-content: center; z-index: 10; }
   #dlg { z-index: 40; }
-  .dlg .box { background: #fff; padding: 20px; border-radius: 8px; min-width: 320px; max-width: 520px; box-shadow: 0 4px 20px rgba(0,0,0,.2); }
-  #dlg input { width: 100%; box-sizing: border-box; margin: 12px 0; padding: 6px; font-size: 14px; }
+  .dlg .box { background: var(--surface); color: var(--text); padding: 20px; border-radius: 12px; min-width: 320px; max-width: 520px;
+              box-shadow: var(--shadow-lg); border: 1px solid var(--border); }
+  #dlg input { width: 100%; box-sizing: border-box; margin: 12px 0; padding: 7px; font-size: 14px; }
   #dlgText { white-space: pre-line; }
-  .dlg .btns { text-align: right; margin-top: 12px; }
-  #pcDlg .box { min-width: 420px; }
-  #pcDlgTimer { font-size: 30px; font-variant-numeric: tabular-nums; margin: 6px 0; }
-  .grp { margin-top: 12px; }
-  .grp .lbl { font-size: 12px; color: #78716c; margin-bottom: 2px; }
+  .dlg .btns { text-align: right; margin-top: 14px; }
+
+  /* Вікно ПК */
+  #pcDlg .box { width: 580px; max-width: 94vw; padding: 0; overflow: hidden; }
+  .pc-head { padding: 16px 20px 12px; border-bottom: 1px solid var(--border); border-top: 6px solid #a8a29e; }
+  .pc-head.st-free { border-top-color: #22c55e; } .pc-head.st-busy { border-top-color: #3b82f6; }
+  .pc-head.st-paused { border-top-color: #f59e0b; background: var(--warn-bg); }
+  .pc-head.st-service { border-top-color: #8b5cf6; } .pc-head.st-offline { border-top-color: #a8a29e; background: var(--offline-bg); }
+  .pc-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .pc-name { font-size: 20px; font-weight: 700; }
+  .pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 12px; color: #fff; white-space: nowrap; }
+  .pill.c-free { background: #16a34a; } .pill.c-busy { background: #2563eb; } .pill.c-paused { background: #d97706; }
+  .pill.c-service { background: #7c3aed; } .pill.c-offline { background: #78716c; }
+  .pc-who { margin-top: 6px; font-size: 14px; }
+  #pcDlgTimer { font-size: 34px; font-variant-numeric: tabular-nums; padding: 8px 20px 0; font-weight: 300; }
+  #pcDlgMeta { padding: 2px 20px 10px; }
+  .act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 20px; }
+  .act-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .act-card .lbl, .danger-zone .lbl { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .act-card button { margin: 2px 4px 2px 0; }
+  .act-card .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .danger-zone { margin: 10px 20px 0; padding: 10px 12px; border: 1px dashed var(--danger-border); border-radius: 10px; }
+  #pcDlg .btns { padding: 12px 20px 16px; margin: 0; }
+  @media (max-width: 560px) { .act-grid { grid-template-columns: 1fr; } }
+
+  /* Спливаючі повідомлення (результати дій і нові повідомлення чату) */
+  #toasts { position: fixed; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 45; }
+  .toast { background: #1c1917; color: #fff; padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow-lg);
+           cursor: pointer; font-size: 14px; max-width: 360px; animation: toastIn .25s ease-out; border-left: 4px solid #6366f1; }
+  .toast.ok { border-left-color: #22c55e; }
+  .toast.err { border-left-color: #ef4444; }
+  [data-theme="dark"] .toast { background: #2c323d; }
+  .toast small { display: block; opacity: .7; font-size: 12px; margin-top: 2px; }
+  .toast.out { animation: toastOut .3s ease-in forwards; }
+  @keyframes toastIn { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes toastOut { to { transform: translateX(-20px); opacity: 0; } }
+
   /* AI-асистент: кнопка в куті та вікно чату */
   #aiFab { position: fixed; right: 24px; bottom: 24px; width: 58px; height: 58px; border-radius: 50%; border: none;
            background: linear-gradient(135deg, #6366f1, #8b5cf6 55%, #ec4899); color: #fff; cursor: pointer; z-index: 30;
            box-shadow: 0 6px 20px rgba(99,102,241,.45); display: flex; align-items: center; justify-content: center;
            transition: transform .15s; margin: 0; padding: 0; }
-  #aiFab:hover { transform: scale(1.07); }
+  #aiFab:hover:not(:disabled) { transform: scale(1.07); background: linear-gradient(135deg, #6366f1, #8b5cf6 55%, #ec4899); }
   #aiFab svg { width: 28px; height: 28px; }
   #aiPanel { position: fixed; right: 24px; bottom: 96px; width: 390px; height: min(600px, calc(100vh - 130px));
-             background: #fff; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); z-index: 30;
+             background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-lg); z-index: 30; border: 1px solid var(--border);
              display: flex; flex-direction: column; overflow: hidden; }
   #aiPanel .head { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; padding: 12px 14px;
                    display: flex; align-items: center; gap: 10px; }
   #aiPanel .head b { font-size: 15px; }
   #aiPanel .head .sub { font-size: 11px; opacity: .85; }
   #aiPanel .head button { background: rgba(255,255,255,.18); color: #fff; border: none; border-radius: 6px; padding: 4px 8px; }
+  #aiPanel .head button:hover:not(:disabled) { background: rgba(255,255,255,.3); }
   #aiProvider { background: rgba(255,255,255,.18); color: #fff; border: none; border-radius: 6px; padding: 3px 4px; font-size: 11px; margin-top: 3px; max-width: 220px; }
-  #aiProvider option { color: #1c1917; }
-  .pc-apps { margin-top: 10px; border-top: 1px solid #e7e5e4; padding-top: 8px; max-height: 260px; overflow-y: auto; }
-  .pc-apps table td { padding: 4px 6px; font-size: 13px; }
-  #aiPanel .head button:hover { background: rgba(255,255,255,.3); }
-  #aiMsgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #fafaf9; }
+  #aiProvider option { color: #1c1917; background: #fff; }
+  #aiMsgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface-2); }
   .ai-msg { max-width: 85%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
   .ai-msg.user { align-self: flex-end; background: #6366f1; color: #fff; border-bottom-right-radius: 4px; }
-  .ai-msg.bot { align-self: flex-start; background: #fff; border: 1px solid #e7e5e4; border-bottom-left-radius: 4px; }
-  .ai-msg.err { align-self: flex-start; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
-  .ai-done { align-self: flex-start; font-size: 12px; color: #4f46e5; background: #eef2ff; border-radius: 10px; padding: 4px 10px; }
-  .ai-card { align-self: stretch; background: #fff; border: 1px solid #c7d2fe; border-left: 4px solid #6366f1; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .ai-msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .ai-msg.err { align-self: flex-start; background: var(--danger-soft); border: 1px solid var(--danger-border); color: var(--danger); }
+  .ai-done { align-self: flex-start; font-size: 12px; color: var(--accent-text); background: var(--accent-soft); border-radius: 10px; padding: 4px 10px; }
+  .ai-card { align-self: stretch; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid #6366f1; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
   .ai-card .t { font-weight: 600; margin-bottom: 8px; }
   .ai-card .res { margin-top: 6px; font-size: 12px; white-space: pre-line; }
-  .ai-card button.yes { background: #6366f1; color: #fff; border: none; border-radius: 6px; padding: 5px 12px; }
-  .ai-card button.no { background: #f5f5f4; border: 1px solid #d6d3d1; border-radius: 6px; padding: 5px 12px; }
-  .ai-typing { align-self: flex-start; color: #78716c; font-size: 13px; }
+  .ai-card button.yes { background: #6366f1; border-color: #6366f1; color: #fff; }
+  .ai-typing { align-self: flex-start; color: var(--muted); font-size: 13px; }
   .ai-typing span { animation: aiBlink 1.2s infinite; }
   .ai-typing span:nth-child(2) { animation-delay: .2s; } .ai-typing span:nth-child(3) { animation-delay: .4s; }
   @keyframes aiBlink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
   .ai-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .ai-chips button { margin: 0; background: #fff; border: 1px solid #c7d2fe; color: #4338ca; border-radius: 14px; padding: 5px 10px; font-size: 12px; }
-  .ai-chips button:hover { background: #eef2ff; }
-  #aiForm { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #e7e5e4; background: #fff; }
-  #aiInput { flex: 1; resize: none; border: 1px solid #d6d3d1; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; max-height: 110px; }
-  #aiInput:focus { outline: 2px solid #a5b4fc; border-color: transparent; }
-  #aiSend { margin: 0; background: #6366f1; color: #fff; border: none; border-radius: 10px; padding: 0 14px; font-size: 18px; }
-  #aiSend:disabled { background: #c7d2fe; }
+  .ai-chips button { margin: 0; background: var(--surface); border: 1px solid var(--border-strong); color: var(--accent-text); border-radius: 14px; padding: 5px 10px; font-size: 12px; }
+  .ai-chips button:hover:not(:disabled) { background: var(--accent-soft); }
+  #aiForm { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); background: var(--surface); }
+  #aiInput { flex: 1; resize: none; border-radius: 10px; padding: 8px 10px; font-size: 14px; max-height: 110px; }
+  #aiSend { margin: 0; background: #6366f1; border-color: #6366f1; color: #fff; border-radius: 10px; padding: 0 14px; font-size: 18px; }
+  #aiSend:hover:not(:disabled) { background: #4f46e5; }
   .ai-flash { animation: aiFlash 1.6s ease-out; }
   @keyframes aiFlash { 0% { box-shadow: 0 0 0 3px #8b5cf6; } 100% { box-shadow: 0 0 0 3px transparent; } }
+
   /* Чат з користувачами */
   .chat-badge { display: inline-block; background: #ef4444; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 12px; font-weight: 600; margin-left: 6px; }
   .tile.has-chat { animation: chatPulse 1.6s ease-in-out infinite; }
-  @keyframes chatPulse { 0%, 100% { box-shadow: 0 1px 3px rgba(0,0,0,.08); } 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.45); } }
-  #chatDlg { z-index: 15; }
+  @keyframes chatPulse { 0%, 100% { box-shadow: var(--shadow); } 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.45); } }
+  #chatDlg, #appsDlg { z-index: 15; }
   #chatDlg .box { width: 440px; max-width: 92vw; display: flex; flex-direction: column; height: min(560px, 85vh); padding: 0; overflow: hidden; }
-  #chatDlg .chead { padding: 12px 16px; border-bottom: 1px solid #e7e5e4; display: flex; justify-content: space-between; align-items: center; }
-  #chatList { flex: 1; overflow-y: auto; padding: 12px; background: #fafaf9; display: flex; flex-direction: column; gap: 8px; }
+  .chead { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #chatList { flex: 1; overflow-y: auto; padding: 12px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
   .cmsg { max-width: 80%; padding: 7px 11px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }
   .cmsg .meta { font-size: 11px; opacity: .75; margin-bottom: 2px; }
-  .cmsg.user { align-self: flex-start; background: #fff; border: 1px solid #e7e5e4; }
+  .cmsg.user { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
   .cmsg.admin { align-self: flex-end; background: #0ea5e9; color: #fff; }
-  #chatForm { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #e7e5e4; }
-  #chatInput { flex: 1; resize: none; border: 1px solid #d6d3d1; border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 14px; }
-  #toasts { position: fixed; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 35; }
-  .toast { background: #1c1917; color: #fff; padding: 10px 14px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.25);
-           cursor: pointer; font-size: 14px; max-width: 340px; animation: toastIn .25s ease-out; }
-  .toast small { display: block; opacity: .7; font-size: 12px; margin-top: 2px; }
-  @keyframes toastIn { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
-  iframe#reportsFrame { width: 100%; border: 0; background: #f5f5f4; min-height: 400px; }
+  #chatForm { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
+  #chatInput { flex: 1; resize: none; border-radius: 8px; padding: 7px 9px; font-size: 14px; }
+
+  /* Вікно «Програми на ПК» */
+  #appsDlg .box { width: 520px; max-width: 94vw; display: flex; flex-direction: column; max-height: 80vh; padding: 0; overflow: hidden; }
+  #appsList { flex: 1; overflow-y: auto; padding: 6px 16px; min-height: 120px; }
+  .app-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .app-row:last-child { border-bottom: none; }
+  .app-row .ico { width: 34px; height: 34px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); display: flex;
+                  align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex: none; }
+  .app-row .info { flex: 1; min-width: 0; }
+  .app-row .info b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-row .tag { font-size: 11px; background: #dcfce7; color: #166534; border-radius: 8px; padding: 0 6px; margin-left: 4px; }
+  #appsLaunch { padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface-2); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #appsLaunch select { flex: 1; min-width: 160px; padding: 6px; font-size: 14px; }
+
+  /* Зміна часу / балансу */
+  #timeDlg .box { width: 380px; }
+  #timeDlg label { display: block; margin: 10px 0 0; font-size: 14px; }
+  #timeDlg input[type=number], #timeDlg input[type=text] { width: 100%; box-sizing: border-box; padding: 7px; font-size: 15px; margin-top: 4px; }
+  #timePreview { margin-top: 10px; font-size: 13px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; line-height: 1.6; }
+  #timePreview .warn { color: var(--danger); }
+  #timeDlg button.add { background: var(--ok); border-color: var(--ok); color: #fff; }
+  #timeDlg button.sub { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+  iframe#reportsFrame { width: 100%; border: 0; background: var(--bg); min-height: 400px; }
 </style>
 </head>
 <body>
@@ -156,6 +258,7 @@
   <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
     <span id="live" class="live poll" title="">з'єднання…</span>
     <span id="me" class="muted"></span>
+    <button id="themeBtn" class="ghost" onclick="toggleTheme()" title="Світла / темна тема">🌙</button>
     <button onclick="changePassword()">Змінити пароль</button>
     <button onclick="logout()">Вийти</button>
   </div>
@@ -181,12 +284,12 @@
     <button onclick="clearSelection()">Зняти виділення</button>
     <span class="sep"></span>
     <span class="muted">Для виділених:</span>
-    <button class="grpBtn" onclick="groupStart()">Гостьовий сеанс</button>
+    <button class="grpBtn primary" onclick="groupStart()">Гостьовий сеанс</button>
     <button class="grpBtn" onclick="groupCommand('ShowMessage')">Повідомлення</button>
     <button class="grpBtn" onclick="groupCommand('Lock')">Блок</button>
     <button class="grpBtn" onclick="groupCommand('Unlock')">Розблок</button>
-    <button class="grpBtn" onclick="groupCommand('Reboot')">Перезавантажити</button>
-    <button class="grpBtn" onclick="groupCommand('Shutdown')">Вимкнути</button>
+    <button class="grpBtn danger" onclick="groupCommand('Reboot')">Перезавантажити</button>
+    <button class="grpBtn danger" onclick="groupCommand('Shutdown')">Вимкнути</button>
   </div>
   <div class="map" id="map"><div class="muted">Завантаження…</div></div>
   <p class="muted">Клік на плитку — дії з цим ПК. Прапорець у кутку — виділити для групової дії.</p>
@@ -203,7 +306,7 @@
 
 <!-- ===== Програми ===== -->
 <section id="tab-apps" class="hidden">
-  <h2>Дозволені програми <button onclick="newApp()">+ Програма</button></h2>
+  <h2>Дозволені програми <button class="primary" onclick="newApp()">+ Програма</button></h2>
   <p class="muted" style="margin:0 0 8px">
     Режим контролю: <b id="appMode">…</b>
     <button id="appModeBtn" class="hidden" onclick="toggleMode()"></button>
@@ -215,7 +318,7 @@
   </table>
 
   <h2>Заборонені програми
-    <button onclick="newBlocked()">+ Заборонити</button>
+    <button class="primary" onclick="newBlocked()">+ Заборонити</button>
     <button onclick="addRecommendedBlocked()">Додати рекомендовані</button></h2>
   <p class="muted" style="margin:0 0 8px">
     Закриваються завжди — у будь-якому режимі контролю і навіть на екрані блокування (крім службових сеансів адміністратора).
@@ -264,7 +367,7 @@
 
 <!-- ===== Адміністратори (лише власник) ===== -->
 <section id="tab-admins" class="hidden">
-  <h2>Адміністратори <button onclick="newAdmin()">+ Новий адміністратор</button></h2>
+  <h2>Адміністратори <button class="primary" onclick="newAdmin()">+ Новий адміністратор</button></h2>
   <table>
     <thead><tr><th>Логін</th><th>Роль</th><th>Дії</th></tr></thead>
     <tbody id="admins"></tbody>
@@ -280,8 +383,38 @@
     <div id="pcDlgTimer"></div>
     <div id="pcDlgMeta" class="muted"></div>
     <div id="pcDlgBtns"></div>
-    <div id="pcDlgApps"></div>
-    <div class="btns"><button onclick="closePcDialog()">Закрити</button></div>
+    <div class="btns"><button class="primary" onclick="closePcDialog()">Закрити</button></div>
+  </div>
+</div>
+
+<!-- Зміна часу сеансу / балансу клієнта -->
+<div id="timeDlg" class="dlg hidden" onclick="if (event.target === this) closeTimeDialog()">
+  <div class="box">
+    <b id="timeTitle" style="font-size:16px"></b>
+    <div id="timeInfo" class="muted" style="margin-top:4px"></div>
+    <label>Скільки хвилин
+      <input id="timeMinutes" type="number" min="1" value="15" oninput="updateTimePreview()"></label>
+    <label>Причина <span class="muted">(необов'язково)</span>
+      <input id="timeReason" type="text" maxlength="200" placeholder="напр. порушення правил, компенсація збою"></label>
+    <label id="timeNotifyRow"><input type="checkbox" id="timeNotify" checked> Показати користувачу повідомлення про зміну</label>
+    <div id="timePreview"></div>
+    <div class="btns">
+      <button id="timeAdd" class="add" onclick="submitTime(1)">+ Додати</button>
+      <button id="timeSub" class="sub" onclick="submitTime(-1)">− Відняти</button>
+      <button onclick="closeTimeDialog()">Скасувати</button>
+    </div>
+  </div>
+</div>
+
+<!-- Програми на ПК: запущені й запуск з каталогу -->
+<div id="appsDlg" class="dlg hidden" onclick="if (event.target === this) closeApps()">
+  <div class="box">
+    <div class="chead">
+      <div><b id="appsTitle">Програми</b><div class="muted" id="appsSub"></div></div>
+      <div><button onclick="loadPcApps()">Оновити</button> <button onclick="closeApps()">Закрити</button></div>
+    </div>
+    <div id="appsList"></div>
+    <div id="appsLaunch"></div>
   </div>
 </div>
 
@@ -292,7 +425,7 @@
     <div id="chatList"></div>
     <form id="chatForm" onsubmit="sendChat(); return false;">
       <textarea id="chatInput" rows="2" maxlength="500" placeholder="Відповідь користувачу…"></textarea>
-      <button type="submit">Надіслати</button>
+      <button type="submit" class="primary">Надіслати</button>
     </form>
   </div>
 </div>
@@ -323,7 +456,7 @@
   <div class="box">
     <div id="dlgText"></div>
     <input id="dlgInput">
-    <div class="btns"><button id="dlgOk">OK</button> <button id="dlgCancel">Скасувати</button></div>
+    <div class="btns"><button id="dlgOk" class="primary">OK</button> <button id="dlgCancel">Скасувати</button></div>
   </div>
 </div>
 
@@ -429,22 +562,20 @@ async function changePassword() {
   if (again === null) return;
   if (again !== newPassword) { await dialog('Паролі не збігаються', 'alert'); return; }
   if (await api('POST', '/api/auth/password', { oldPassword, newPassword }))
-    await dialog('Пароль змінено', 'alert');
+    toast('Ваш пароль змінено');
 }
 
 // ---------- Комп'ютери ----------
 
 async function startSession(id) {
   const m = await askNumber('Гостьовий сеанс: на скільки хвилин?', '60', 1440);
-  if (m && await api('POST', `/api/pcs/${id}/session`, { minutes: m })) refresh();
-}
-async function extendSession(id) {
-  const m = await askNumber('Скільки хвилин додати?', '30', 1440);
-  if (m && await api('POST', `/api/pcs/${id}/session/extend`, { minutes: m })) refresh();
+  if (m && await api('POST', `/api/pcs/${id}/session`, { minutes: m })) { toast(`Сеанс запущено на ${pcNames[id] || 'ПК'}`, 'ok', `${m} хв`); refresh(); }
 }
 async function endSession(id) {
-  if (await dialog('Завершити сеанс?') && await api('POST', `/api/pcs/${id}/session/end`)) refresh();
+  if (await dialog('Завершити сеанс?') && await api('POST', `/api/pcs/${id}/session/end`)) { toast(`Сеанс на ${pcNames[id] || 'ПК'} завершено`); refresh(); }
 }
+const cmdDone = { ShowMessage: 'Повідомлення надіслано', Lock: 'Заблоковано', Unlock: 'Розблоковано',
+                  Reboot: 'Перезавантаження', Shutdown: 'Вимкнення' };
 // Назва не "command": так називається вбудована властивість кнопок у браузері
 async function sendCommand(id, type) {
   let text = null;
@@ -454,12 +585,12 @@ async function sendCommand(id, type) {
   }
   if ((type === 'Reboot' || type === 'Shutdown') &&
       !await dialog(type === 'Reboot' ? 'Перезавантажити цей ПК?' : 'Вимкнути цей ПК?')) return;
-  if (await api('POST', `/api/pcs/${id}/command`, { type, text })) refresh();
+  if (await api('POST', `/api/pcs/${id}/command`, { type, text })) { toast(`${cmdDone[type] || 'Команду надіслано'}: ${pcNames[id] || 'ПК'}`); refresh(); }
 }
 let pcNames = {};
 async function rename(id) {
   const name = await dialog('Нова назва ПК:', 'prompt', pcNames[id] || '');
-  if (name && await api('PUT', `/api/pcs/${id}/name`, { name })) refresh();
+  if (name && await api('PUT', `/api/pcs/${id}/name`, { name })) { toast(`Перейменовано на «${name}»`); refresh(); }
 }
 
 // ---------- Клієнти ----------
@@ -473,26 +604,22 @@ async function newClient() {
   const v = await dialog('Початковий баланс, хвилин:', 'prompt', '60');
   if (v === null) return;
   const minutes = parseInt(v, 10) || 0;
-  if (await api('POST', '/api/clients', { login, password, minutes })) refresh();
-}
-async function topUp(id) {
-  const m = await askNumber(`Поповнити баланс «${clientNames[id]}» на скільки хвилин?`, '60', 10000);
-  if (m && await api('POST', `/api/clients/${id}/topup`, { minutes: m })) refresh();
+  if (await api('POST', '/api/clients', { login, password, minutes })) { toast(`Клієнта «${login}» створено`, 'ok', `баланс ${minutes} хв`); refresh(); }
 }
 async function setClientPassword(id) {
   const password = await dialog(`Новий пароль для «${clientNames[id]}»:`, 'password');
   if (password && await api('POST', `/api/clients/${id}/password`, { password }))
-    await dialog('Пароль змінено', 'alert');
+    toast(`Пароль «${clientNames[id]}» змінено`);
 }
 async function deleteClient(id) {
   const q = `Видалити клієнта «${clientNames[id]}» назавжди? Невикористаний баланс буде втрачено. ` +
             `Якщо клієнт зараз грає, сеанс завершиться. Історія сеансів залишиться у звітах.`;
-  if (await dialog(q) && await api('DELETE', `/api/clients/${id}`)) refresh();
+  if (await dialog(q) && await api('DELETE', `/api/clients/${id}`)) { toast(`Клієнта «${clientNames[id]}» видалено`); refresh(); }
 }
 async function blockClient(id, blocked) {
   const q = blocked ? `Заблокувати «${clientNames[id]}»? Якщо клієнт зараз грає, сеанс завершиться.`
                     : `Розблокувати «${clientNames[id]}»?`;
-  if (await dialog(q) && await api('POST', `/api/clients/${id}/block`, { blocked })) refresh();
+  if (await dialog(q) && await api('POST', `/api/clients/${id}/block`, { blocked })) { toast(`«${clientNames[id]}» ${blocked ? 'заблоковано' : 'розблоковано'}`); refresh(); }
 }
 
 // ---------- Дозволені програми ----------
@@ -504,16 +631,16 @@ async function newApp() {
   if (!name) return;
   const path = await dialog('Повний шлях до .exe на клієнтських ПК (напр. C:\\Games\\CS2\\cs2.exe):', 'prompt');
   if (!path) return;
-  if (await api('POST', '/api/apps', { name, path })) refresh();
+  if (await api('POST', '/api/apps', { name, path })) { toast(`«${name}» додано до каталогу`); refresh(); }
 }
 async function deleteApp(id) {
-  if (await dialog(`Прибрати «${appNames[id]}» з каталогу?`) && await api('DELETE', `/api/apps/${id}`)) refresh();
+  if (await dialog(`Прибрати «${appNames[id]}» з каталогу?`) && await api('DELETE', `/api/apps/${id}`)) { toast(`«${appNames[id]}» прибрано`); refresh(); }
 }
 async function toggleMode() {
   const q = enforce
     ? 'Перейти в режим СПОСТЕРЕЖЕННЯ? Недозволені програми лише записуватимуться в журнал.'
     : 'Увімкнути режим ЗАКРИВАННЯ? Під час сеансів усі програми поза каталогом будуть закриватися.';
-  if (await dialog(q) && await api('POST', '/api/apps/mode', { enforce: !enforce })) refresh();
+  if (await dialog(q) && await api('POST', '/api/apps/mode', { enforce: !enforce })) { toast(enforce ? 'Режим: спостереження' : 'Режим: закривання'); refresh(); }
 }
 
 // ---------- Чорний список ----------
@@ -522,7 +649,7 @@ let blockedNames = {};
 const recommendedBlocked = ['taskmgr.exe', 'regedit.exe', 'cmd.exe', 'powershell.exe', 'pwsh.exe', 'mmc.exe'];
 async function newBlocked() {
   const pattern = await dialog('Ім\'я файлу (напр. taskmgr.exe, cheat*.exe) або повний шлях до файлу чи папки:', 'prompt');
-  if (pattern && await api('POST', '/api/blocked', { pattern })) refresh();
+  if (pattern && await api('POST', '/api/blocked', { pattern })) { toast(`«${pattern}» заборонено`); refresh(); }
 }
 async function addRecommendedBlocked() {
   const q = 'Заборонити для клієнтів: ' + recommendedBlocked.join(', ') + '? ' +
@@ -531,10 +658,11 @@ async function addRecommendedBlocked() {
   const existing = Object.values(blockedNames).map(p => p.toLowerCase());
   for (const pattern of recommendedBlocked)
     if (!existing.includes(pattern)) await api('POST', '/api/blocked', { pattern });
+  toast('Рекомендовані заборони додано');
   refresh();
 }
 async function deleteBlocked(id) {
-  if (await dialog(`Прибрати «${blockedNames[id]}» з чорного списку?`) && await api('DELETE', `/api/blocked/${id}`)) refresh();
+  if (await dialog(`Прибрати «${blockedNames[id]}» з чорного списку?`) && await api('DELETE', `/api/blocked/${id}`)) { toast(`«${blockedNames[id]}» прибрано з чорного списку`); refresh(); }
 }
 
 // ---------- Адміністратори ----------
@@ -547,10 +675,10 @@ async function newAdmin() {
   if (password === null) return;
   const owner = await dialog('Надати роль ВЛАСНИКА (повний доступ)?\nOK — власник, Скасувати — адміністратор зміни.');
   const role = owner ? 'Owner' : 'Operator';
-  if (await api('POST', '/api/admins', { login, password, role })) refresh();
+  if (await api('POST', '/api/admins', { login, password, role })) { toast(`Адміністратора «${login}» створено`); refresh(); }
 }
 async function deleteAdmin(id) {
-  if (await dialog(`Видалити адміністратора «${adminNames[id]}»?`) && await api('DELETE', `/api/admins/${id}`)) refresh();
+  if (await dialog(`Видалити адміністратора «${adminNames[id]}»?`) && await api('DELETE', `/api/admins/${id}`)) { toast(`Адміністратора «${adminNames[id]}» видалено`); refresh(); }
 }
 
 // ---------- Журнал подій ----------
@@ -787,8 +915,10 @@ async function runGroup(list, title, call) {
   const failed = results.filter(r => r.err);
   const ok = results.length - failed.length;
   let text = `${title}: виконано на ${ok} з ${results.length} ПК.`;
-  if (failed.length) text += '\n\nНе вдалося:\n' + failed.map(r => `• ${r.p.displayName}: ${r.err}`).join('\n');
-  await dialog(text, 'alert');
+  if (failed.length) {
+    text += '\n\nНе вдалося:\n' + failed.map(r => `• ${r.p.displayName}: ${r.err}`).join('\n');
+    await dialog(text, 'alert');
+  } else toast(`${title}: виконано на ${ok} ПК`);
   refresh();
 }
 
@@ -827,11 +957,10 @@ async function groupStart() {
 async function deletePc(id) {
   const q = `Видалити «${pcNames[id]}» з панелі? Записи журналу цього ПК буде видалено, історія сеансів у звітах залишиться. ` +
             `Якщо агент на ньому знову підключиться, ПК з'явиться як новий.`;
-  if (await dialog(q) && await api('DELETE', `/api/pcs/${id}`)) { closePcDialog(); refresh(); }
+  if (await dialog(q) && await api('DELETE', `/api/pcs/${id}`)) { toast(`«${pcNames[id]}» видалено з панелі`); closePcDialog(); refresh(); }
 }
 
 function openPcDialog(id) {
-  if (openPcId !== id) document.getElementById('pcDlgApps').innerHTML = '';
   openPcId = id;
   document.getElementById('pcDlg').classList.remove('hidden');
   renderPcDialog();
@@ -847,42 +976,51 @@ function renderPcDialog() {
   if (!p) { closePcDialog(); return; }
   const st = pcState(p);
   const s = p.session;
-  setHtml(document.getElementById('pcDlgHead'),
-    `<div style="display:flex; justify-content:space-between; align-items:center; gap:12px">` +
-    `<b style="font-size:18px">${esc(p.displayName)}</b>` +
-    `<span><span class="dot c-${st}"></span>${stateNames[st]}</span></div>` +
-    `<div style="margin-top:6px">${whoText(p) || '<span class="muted">сеансу немає</span>'}</div>`);
+  const head = document.getElementById('pcDlgHead');
+  head.className = `pc-head st-${st}`;
+  setHtml(head,
+    `<div class="pc-title"><span class="pc-name">${esc(p.displayName)}</span>` +
+    `<span class="pill c-${st}">${stateNames[st]}</span></div>` +
+    `<div class="pc-who">${whoText(p) || '<span class="muted">сеансу немає</span>'}</div>`);
   setHtml(document.getElementById('pcDlgMeta'), metaHtml(p, newestAgentVersion()));
 
   const dis = p.online ? '' : 'disabled';
   const ses = s
-    ? (s.client || s.serviceAdmin ? '' : `<button onclick="extendSession(${p.id})">+ час</button>`) +
-      `<button onclick="endSession(${p.id})">Завершити сеанс</button>`
-    : `<button onclick="startSession(${p.id})">Гостьовий сеанс</button>`;
+    ? (s.serviceAdmin ? '' : `<button class="primary" onclick="changePcTime(${p.id})">Змінити час</button>`) +
+      `<button onclick="endSession(${p.id})">Завершити</button>`
+    : `<button class="primary" ${dis} onclick="startSession(${p.id})">Гостьовий сеанс</button>`;
+  const card = (label, body, hint = '') =>
+    `<div class="act-card"><div class="lbl">${label}</div>${body}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+  const owner = me && me.role === 'Owner';
+
   setHtml(document.getElementById('pcDlgBtns'),
-    `<div class="grp"><div class="lbl">Сеанс</div>${ses}</div>` +
-    `<div class="grp"><div class="lbl">Команди${p.online ? '' : ' (ПК не в мережі)'}</div>
-      <button ${dis} onclick="sendCommand(${p.id}, 'ShowMessage')">Повідомлення</button>
-      <button ${dis} onclick="sendCommand(${p.id}, 'Lock')">${s && !s.paused ? 'Призупинити (блок)' : 'Блок'}</button>
-      <button ${dis} onclick="sendCommand(${p.id}, 'Unlock')">${s && s.paused ? 'Відновити (розблок)' : 'Розблок'}</button>
-      <button ${dis} onclick="sendCommand(${p.id}, 'Reboot')">Перезавантажити</button>
-      <button ${dis} onclick="sendCommand(${p.id}, 'Shutdown')">Вимкнути</button></div>` +
-    `<div class="grp"><div class="lbl">Зв'язок з користувачем</div>
-      <button ${s ? '' : 'disabled'} onclick="openChat(${p.id})">Чат${p.unreadChat ? ` (нових: ${p.unreadChat})` : ''}</button>
-      ${s ? '' : '<span class="muted">доступний під час сеансу</span>'}</div>` +
-    `<div class="grp"><div class="lbl">Програми на ПК</div>
-      <button ${dis} onclick="loadPcApps(${p.id})">Запущені програми / запустити</button></div>` +
-    `<div class="grp"><div class="lbl">Інше</div>
-      <button onclick="rename(${p.id})">Перейменувати</button>
-      <button onclick="filterPc(${p.id})">Журнал цього ПК</button>` +
-      (me && me.role === 'Owner' && !p.online ? `<button onclick="deletePc(${p.id})">Видалити ПК з панелі</button>` : '') +
+    `<div class="act-grid">` +
+    card('Сеанс', ses) +
+    card('Керування',
+      `<button ${dis} onclick="sendCommand(${p.id}, 'ShowMessage')">Повідомлення</button>
+       <button ${dis} onclick="sendCommand(${p.id}, 'Lock')">${s && !s.paused ? 'Призупинити' : 'Блок'}</button>
+       <button ${dis} onclick="sendCommand(${p.id}, 'Unlock')">${s && s.paused ? 'Відновити' : 'Розблок'}</button>`,
+      p.online ? '' : 'ПК не в мережі') +
+    card('Користувач',
+      `<button ${s ? '' : 'disabled'} onclick="openChat(${p.id})">Чат${p.unreadChat ? ` <span class="chat-badge">${p.unreadChat}</span>` : ''}</button>
+       <button ${dis} onclick="openApps(${p.id})">Програми</button>`,
+      s ? '' : 'Чат доступний під час сеансу') +
+    card('Комп\'ютер',
+      `<button onclick="rename(${p.id})">Перейменувати</button>
+       <button onclick="filterPc(${p.id})">Журнал</button>`) +
+    `</div>` +
+    `<div class="danger-zone"><div class="lbl">Небезпечні дії</div>
+       <button class="danger" ${dis} onclick="sendCommand(${p.id}, 'Reboot')">Перезавантажити</button>
+       <button class="danger" ${dis} onclick="sendCommand(${p.id}, 'Shutdown')">Вимкнути</button>` +
+      (owner && !p.online ? `<button class="danger" onclick="deletePc(${p.id})">Видалити ПК з панелі</button>` : '') +
     `</div>`);
   tickTimers();
 }
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.getElementById('dlg').classList.contains('hidden')) {
-    if (chatPcId !== null) closeChat(); else closePcDialog();
+    if (timeTarget) closeTimeDialog(); else if (appsPcId !== null) closeApps();
+    else if (chatPcId !== null) closeChat(); else closePcDialog();
   }
 });
 
@@ -906,13 +1044,14 @@ async function loadPcs() {
 async function loadClients() {
   const clients = await getJson('/api/clients');
   clientNames = Object.fromEntries(clients.map(c => [c.id, c.login]));
+  clientsList = clients;
   renderRows('clients', 4, clients.map(c => {
     const state = c.isBlocked ? '<span class="badge bad">заблоковано</span>'
       : c.playing ? '<span class="badge busy">грає</span>' : '<span class="badge off">не в клубі</span>';
-    const btns = `<button onclick="topUp(${c.id})">Поповнити</button>
+    const btns = `<button class="primary" onclick="changeBalance(${c.id})">Змінити баланс</button>
       <button onclick="setClientPassword(${c.id})">Пароль</button>
       <button onclick="blockClient(${c.id}, ${!c.isBlocked})">${c.isBlocked ? 'Розблокувати' : 'Заблокувати'}</button>` +
-      (me && me.role === 'Owner' ? `<button onclick="deleteClient(${c.id})">Видалити</button>` : '');
+      (me && me.role === 'Owner' ? `<button class="danger" onclick="deleteClient(${c.id})">Видалити</button>` : '');
     return { id: c.id, cells: [`<b>${esc(c.login)}</b>`, minutesText(c.balanceMinutes), state, btns] };
   }), 'Клієнтів ще немає');
 }
@@ -928,14 +1067,14 @@ async function loadApps() {
   modeBtn.classList.toggle('hidden', !(me && me.role === 'Owner'));
   renderRows('apps', 3, policy.apps.map(a => ({
     id: a.id,
-    cells: [`<b>${esc(a.name)}</b>`, `<span class="muted">${esc(a.path)}</span>`, `<button onclick="deleteApp(${a.id})">Прибрати</button>`]
+    cells: [`<b>${esc(a.name)}</b>`, `<span class="muted">${esc(a.path)}</span>`, `<button class="danger" onclick="deleteApp(${a.id})">Прибрати</button>`]
   })), 'Каталог порожній — додайте програми, які клієнти можуть запускати');
 
   const blocked = await getJson('/api/blocked');
   blockedNames = Object.fromEntries(blocked.map(b => [b.id, b.pattern]));
   renderRows('blocked', 2, blocked.map(b => ({
     id: b.id,
-    cells: [`<b>${esc(b.pattern)}</b>`, `<button onclick="deleteBlocked(${b.id})">Прибрати</button>`]
+    cells: [`<b>${esc(b.pattern)}</b>`, `<button class="danger" onclick="deleteBlocked(${b.id})">Прибрати</button>`]
   })), 'Чорний список порожній');
 }
 
@@ -946,7 +1085,7 @@ async function loadAdmins() {
   renderRows('admins', 3, admins.map(a => ({
     id: a.id,
     cells: [`<b>${esc(a.login)}</b>`, a.role === 'Owner' ? 'власник' : 'адміністратор зміни',
-            a.login === me.login ? '<span class="muted">це ви</span>' : `<button onclick="deleteAdmin(${a.id})">Видалити</button>`]
+            a.login === me.login ? '<span class="muted">це ви</span>' : `<button class="danger" onclick="deleteAdmin(${a.id})">Видалити</button>`]
   })), '');
 }
 
@@ -1057,6 +1196,144 @@ function showTab(tab) {
 document.querySelectorAll('#tabs a').forEach(a => a.onclick = e => { e.preventDefault(); showTab(a.dataset.tab); });
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
+// ---------- Зміна часу сеансу / балансу клієнта ----------
+// Число вводиться без знака, а напрям обирається кнопкою «Додати» / «Відняти» — помилитися неможливо.
+// Для клієнтського сеансу змінюється баланс (інакше знятий час залишився б на балансі).
+
+let clientsList = [];
+let timeTarget = null;   // { kind: 'pc' | 'client', id, name, remaining, balance, client, hasSession, max }
+
+function changePcTime(id) {
+  const p = pcs.find(x => x.id === id);
+  if (!p?.session) return;
+  const client = p.session.client ? clientsList.find(c => c.login === p.session.client) : null;
+  openTimeDialog({
+    kind: 'pc', id, name: p.displayName, hasSession: true, max: client ? 10000 : 1440,
+    remaining: Math.floor(remainingSec(p) / 60), client: p.session.client || null,
+    balance: client ? client.balanceMinutes : null
+  });
+}
+
+function changeBalance(id) {
+  const c = clientsList.find(x => x.id === id);
+  if (!c) return;
+  const pc = pcs.find(p => p.session?.client === c.login);
+  openTimeDialog({
+    kind: 'client', id, name: c.login, hasSession: !!pc, max: 10000, client: c.login,
+    remaining: pc ? Math.floor(remainingSec(pc) / 60) : null, balance: c.balanceMinutes
+  });
+}
+
+function openTimeDialog(t) {
+  timeTarget = t;
+  document.getElementById('timeTitle').textContent = t.kind === 'pc'
+    ? `Змінити час — ${t.name}` : `Змінити баланс — ${t.name}`;
+  document.getElementById('timeInfo').textContent = t.client
+    ? (t.kind === 'pc' ? `Клієнт «${t.client}»: змінюється його баланс, таймер підлаштується сам` :
+       t.hasSession ? 'Клієнт зараз за ПК — його сеанс зміниться одразу' : 'Клієнт зараз не в клубі')
+    : 'Гостьовий сеанс: змінюється таймер';
+  const minutes = document.getElementById('timeMinutes');
+  minutes.max = t.max;
+  minutes.value = 15;
+  document.getElementById('timeReason').value = '';
+  document.getElementById('timeNotify').checked = true;
+  document.getElementById('timeNotifyRow').classList.toggle('hidden', !t.hasSession);
+  document.getElementById('timeDlg').classList.remove('hidden');
+  updateTimePreview();
+  minutes.focus();
+  minutes.select();
+}
+
+function closeTimeDialog() {
+  timeTarget = null;
+  document.getElementById('timeDlg').classList.add('hidden');
+}
+
+function timeMinutes() {
+  const n = parseInt(document.getElementById('timeMinutes').value, 10);
+  return n >= 1 && n <= (timeTarget?.max || 1440) ? n : null;
+}
+
+function updateTimePreview() {
+  const t = timeTarget;
+  if (!t) return;
+  const n = timeMinutes();
+  const box = document.getElementById('timePreview');
+  const add = document.getElementById('timeAdd'), sub = document.getElementById('timeSub');
+  if (n === null) {
+    box.innerHTML = `<span class="warn">Введіть число від 1 до ${t.max}</span>`;
+    add.disabled = sub.disabled = true;
+    return;
+  }
+  const lines = [];
+  if (t.remaining !== null)
+    lines.push(`Залишок сеансу: <b>${t.remaining} хв</b> → після додавання <b>${t.remaining + n}</b>, ` +
+               `після віднімання <b>${Math.max(0, t.remaining - n)}</b> хв`);
+  if (t.balance !== null)
+    lines.push(`Баланс: <b>${t.balance} хв</b> → після додавання <b>${t.balance + n}</b>, ` +
+               `після віднімання <b>${t.balance - n}</b> хв`);
+  const tooMuch = t.balance !== null && t.balance - n < 0;
+  if (tooMuch) lines.push(`<span class="warn">Зняти можна не більше ${t.balance} хв</span>`);
+  else if (t.hasSession && t.remaining !== null && t.remaining - n <= 0)
+    lines.push('<span class="warn">⚠ Після віднімання часу не залишиться — сеанс буде завершено</span>');
+  box.innerHTML = lines.join('<br>');
+  add.disabled = false;
+  sub.disabled = tooMuch;
+}
+
+async function submitTime(sign) {
+  const t = timeTarget, n = timeMinutes();
+  if (!t || n === null) return;
+  if (sign < 0 && t.hasSession && t.remaining !== null && t.remaining - n <= 0 &&
+      !await dialog(`Після віднімання ${n} хв часу не залишиться, і сеанс на ПК буде завершено. Продовжити?`)) return;
+  const body = {
+    minutes: sign * n,
+    reason: document.getElementById('timeReason').value.trim() || null,
+    notify: document.getElementById('timeNotify').checked
+  };
+  const url = t.kind === 'pc' ? `/api/pcs/${t.id}/session/adjust` : `/api/clients/${t.id}/balance`;
+  if (await api('POST', url, body)) {
+    toast(`${t.kind === 'pc' ? 'Час' : 'Баланс'} змінено: ${sign > 0 ? '+' : '−'}${n} хв`, 'ok', t.name || '');
+    closeTimeDialog(); refresh();
+  }
+}
+
+document.getElementById('timeMinutes').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); submitTime(1); }
+});
+
+// ---------- Тема і спливаючі повідомлення ----------
+
+function applyThemeButton() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const b = document.getElementById('themeBtn');
+  if (b) { b.textContent = dark ? '☀️' : '🌙'; b.title = dark ? 'Світла тема' : 'Темна тема'; }
+}
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+  if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  try { localStorage.setItem('club.theme', dark ? 'dark' : 'light'); } catch {}
+  applyThemeButton();
+  // Звіти відкриті у вбудованому фреймі — передаємо тему й туди
+  const f = document.getElementById('reportsFrame');
+  try { f && f.contentWindow && f.contentWindow.setTheme && f.contentWindow.setTheme(dark); } catch {}
+}
+applyThemeButton();
+
+// Коротке підтвердження дії: зелене — успіх, червоне — помилка; зникає саме
+function toast(text, kind = 'ok', sub = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `${kind === 'ok' ? '✓ ' : kind === 'err' ? '⚠ ' : ''}${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  const remove = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  el.onclick = remove;
+  const box = document.getElementById('toasts');
+  box.appendChild(el);
+  while (box.children.length > 5) box.firstChild.remove();
+  setTimeout(remove, kind === 'err' ? 7000 : 3500);
+}
+
 // ---------- Чат з користувачами ПК ----------
 
 let chatPcId = null;
@@ -1064,7 +1341,7 @@ let chatPcId = null;
 function notifyChat(p) {
   const who = p.session?.client || (p.session?.serviceAdmin ? 'адміністратор' : 'гість');
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = 'toast chat';
   el.innerHTML = `💬 Нове повідомлення з <b>${esc(p.displayName)}</b><small>${esc(who)} · натисніть, щоб відкрити чат</small>`;
   el.onclick = () => { el.remove(); openChat(p.id); };
   document.getElementById('toasts').appendChild(el);
@@ -1128,40 +1405,71 @@ document.getElementById('chatInput').addEventListener('keydown', e => {
 // ---------- Програми на ПК (під час сеансу) ----------
 
 let pcApps = [];
-async function loadPcApps(id) {
-  const box = document.getElementById('pcDlgApps');
-  box.innerHTML = '<div class="pc-apps muted">Запитую список у ПК…</div>';
-  let list;
+let appsPcId = null;
+
+function openApps(id) {
+  appsPcId = id;
+  document.getElementById('appsTitle').textContent = `Програми · ${pcNames[id] || 'ПК'}`;
+  document.getElementById('appsDlg').classList.remove('hidden');
+  loadPcApps();
+}
+
+function closeApps() {
+  appsPcId = null;
+  document.getElementById('appsDlg').classList.add('hidden');
+}
+
+async function loadPcApps() {
+  const id = appsPcId;
+  if (id === null) return;
+  const list = document.getElementById('appsList');
+  const sub = document.getElementById('appsSub');
+  list.innerHTML = '<p class="muted">Запитую список у ПК…</p>';
+  sub.textContent = '';
+  let data;
   try {
     const r = await fetch(`/api/pcs/${id}/apps`);
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { box.innerHTML = `<div class="pc-apps" style="color:#991b1b">${esc(j.error || 'Помилка ' + r.status)}</div>`; return; }
-    list = j;
-  } catch { box.innerHTML = '<div class="pc-apps" style="color:#991b1b">Немає зв\'язку із сервером</div>'; return; }
-  if (openPcId !== id) return;
-  pcApps = list;
-  const rows = list.map((a, i) =>
-    `<tr><td><b>${esc(a.title)}</b><div class="muted">${esc(a.fileName)}${a.processes > 1 ? ` · процесів: ${a.processes}` : ''} · ${a.memoryMb} МБ</div></td>` +
-    `<td style="text-align:right"><button onclick="closePcApp(${id}, ${i})">Закрити</button></td></tr>`).join('');
+    if (appsPcId !== id) return;
+    if (!r.ok) { list.innerHTML = `<p style="color:var(--danger)">${esc(j.error || 'Помилка ' + r.status)}</p>`; renderLaunch(id); return; }
+    data = j;
+  } catch { list.innerHTML = '<p style="color:var(--danger)">Немає зв\'язку із сервером</p>'; return; }
+
+  pcApps = data;
+  const total = data.reduce((sum, a) => sum + a.memoryMb, 0);
+  sub.textContent = data.length ? `Запущено програм: ${data.length} · пам'ять: ${Math.round(total)} МБ` : '';
+  list.innerHTML = data.map((a, i) =>
+    `<div class="app-row"><div class="ico">${esc((a.title || a.fileName).trim().charAt(0).toUpperCase())}</div>
+      <div class="info"><b title="${esc(a.path)}">${esc(a.title)}${a.inCatalog ? '<span class="tag">з каталогу</span>' : ''}</b>
+        <span class="muted">${esc(a.fileName)}${a.processes > 1 ? ` · процесів: ${a.processes}` : ''} · ${a.memoryMb} МБ</span></div>
+      <button class="danger" onclick="closePcApp(${i})">Закрити</button></div>`).join('') ||
+    '<p class="muted">Користувач не запустив жодної програми.</p>';
+  renderLaunch(id);
+}
+
+function renderLaunch(id) {
+  const p = pcs.find(x => x.id === id);
+  const active = p?.session && !p.session.paused;
   const catalog = Object.entries(appNames).map(([appId, name]) => `<option value="${appId}">${esc(name)}</option>`).join('');
-  box.innerHTML = `<div class="pc-apps">
-    <div style="display:flex; justify-content:space-between; align-items:center">
-      <b>Запущені програми</b><button onclick="loadPcApps(${id})">Оновити</button></div>
-    <table style="width:100%">${rows || '<tr><td class="muted">Користувач не запустив жодної програми</td></tr>'}</table>
-    <div style="margin-top:8px">Запустити з каталогу:
-      ${catalog ? `<select id="pcLaunchApp">${catalog}</select> <button onclick="launchPcApp(${id})">Запустити</button>`
-                : '<span class="muted">каталог порожній</span>'}</div></div>`;
+  document.getElementById('appsLaunch').innerHTML = !catalog
+    ? '<span class="muted">Каталог дозволених програм порожній</span>'
+    : `<span>Запустити:</span><select id="pcLaunchApp">${catalog}</select>
+       <button class="primary" ${active ? '' : 'disabled'} onclick="launchPcApp()">Запустити</button>
+       ${active ? '' : '<span class="muted" style="width:100%">Запуск можливий лише під час активного сеансу</span>'}`;
 }
 
-async function closePcApp(id, index) {
-  const app = pcApps[index];
-  if (!app || !await dialog(`Закрити «${app.title}» на ${pcNames[id]}? Незбережені дані користувача в цій програмі буде втрачено.`)) return;
-  if (await api('POST', `/api/pcs/${id}/apps/close`, { path: app.path })) setTimeout(() => loadPcApps(id), 800);
+async function closePcApp(index) {
+  const id = appsPcId, app = pcApps[index];
+  if (id === null || !app) return;
+  if (!await dialog(`Закрити «${app.title}» на ${pcNames[id]}? Незбережені дані користувача в цій програмі буде втрачено.`)) return;
+  if (await api('POST', `/api/pcs/${id}/apps/close`, { path: app.path })) { toast(`«${app.title}» закрито`); setTimeout(loadPcApps, 800); }
 }
 
-async function launchPcApp(id) {
+async function launchPcApp() {
+  const id = appsPcId;
+  if (id === null) return;
   const appId = Number(document.getElementById('pcLaunchApp').value);
-  if (await api('POST', `/api/pcs/${id}/apps/launch`, { appId })) setTimeout(() => loadPcApps(id), 2500);
+  if (await api('POST', `/api/pcs/${id}/apps/launch`, { appId })) { toast('Програму запущено', 'ok', pcNames[id] || ''); setTimeout(loadPcApps, 2500); }
 }
 
 // ---------- AI-асистент ----------
@@ -1362,9 +1670,9 @@ async function aiExecute(c) {
   const calls = {
     command:       () => (p.pcIds || []).map(id => ['POST', `/api/pcs/${id}/command`, { type: p.type, text: p.text }, pcNames[id]]),
     startSession:  () => (p.pcIds || []).map(id => ['POST', `/api/pcs/${id}/session`, { minutes: p.minutes }, pcNames[id]]),
-    extendSession: () => [['POST', `/api/pcs/${p.pcId}/session/extend`, { minutes: p.minutes }, pcNames[p.pcId]]],
+    adjustTime:    () => [['POST', `/api/pcs/${p.pcId}/session/adjust`, { minutes: p.minutes, reason: p.reason, notify: true }, pcNames[p.pcId]]],
     endSession:    () => (p.pcIds || []).map(id => ['POST', `/api/pcs/${id}/session/end`, null, pcNames[id]]),
-    topUp:         () => [['POST', `/api/clients/${p.clientId}/topup`, { minutes: p.minutes }, clientNames[p.clientId]]],
+    adjustBalance: () => [['POST', `/api/clients/${p.clientId}/balance`, { minutes: p.minutes, reason: p.reason, notify: true }, clientNames[p.clientId]]],
     blockClient:   () => [['POST', `/api/clients/${p.clientId}/block`, { blocked: !!p.blocked }, clientNames[p.clientId]]],
     addBlocked:    () => [['POST', '/api/blocked', { pattern: p.pattern }, p.pattern]],
     closeApp:      () => [['POST', `/api/pcs/${p.pcId}/apps/close`, { path: p.path }, pcNames[p.pcId]]],

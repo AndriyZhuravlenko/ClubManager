@@ -8,15 +8,17 @@ using Club.Shared;
 namespace Club.Shell;
 
 /// <summary>
-/// Чат користувача з адміністратором. Відкривається кнопкою «Чат» на таймері; коли адміністратор
-/// відповідає, вікно відкривається саме (без перехоплення фокуса, щоб не заважати грі).
-/// Переписка існує лише протягом сеансу.
+/// Чат користувача з адміністратором. Відкривається кнопкою «Чат» на таймері. Коли адміністратор
+/// відповідає, вікно саме НЕ відкривається: з'являється сповіщення в кутку екрана з початком
+/// відповіді, а на кнопці «Чат» — кількість непрочитаних. Користувач відкриває чат, коли зручно
+/// (кліком по сповіщенню або кнопкою). Переписка існує лише протягом сеансу.
 /// </summary>
 public class ChatWindow : Window
 {
     private static ChatWindow? _instance;
     private static List<ChatLine> _lines = [];
     private static int _seenAdminMessages;
+    private static int _notifiedAdminMessages;   // про скільки відповідей уже показано сповіщення
 
     /// <summary>Скільки відповідей адміністратора користувач ще не бачив (для кнопки «Чат»).</summary>
     public static int Unread { get; private set; }
@@ -24,13 +26,13 @@ public class ChatWindow : Window
 
     private readonly StackPanel _list = new() { Margin = new Thickness(10) };
     private readonly ScrollViewer _scroll;
-    private readonly TextBox _input = new()
+    private readonly TextBox _input = Ui.Input(new TextBox
     {
-        FontSize = 14, Padding = new Thickness(6), TextWrapping = TextWrapping.Wrap, AcceptsReturn = false,
+        FontSize = 14, Padding = new Thickness(8, 6, 8, 6), TextWrapping = TextWrapping.Wrap, AcceptsReturn = false,
         MaxLength = ChatLine.MaxLength, MinHeight = 34, MaxHeight = 90, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-    };
-    private readonly Button _send = new() { Content = "Надіслати", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(8, 0, 0, 0) };
-    private readonly TextBlock _status = new() { Foreground = Brushes.Firebrick, FontSize = 12, Margin = new Thickness(10, 0, 10, 4), TextWrapping = TextWrapping.Wrap };
+    });
+    private readonly Button _send = Ui.Button("Надіслати", Ui.Kind.Primary);
+    private readonly TextBlock _status = new() { Foreground = Ui.DangerHover, FontSize = 12, Margin = new Thickness(10, 0, 10, 4), TextWrapping = TextWrapping.Wrap };
 
     private ChatWindow()
     {
@@ -41,7 +43,9 @@ public class ChatWindow : Window
         ShowInTaskbar = false;
         ResizeMode = ResizeMode.CanResize;
         WindowStyle = WindowStyle.ToolWindow;
-        Background = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xF9));
+        Background = Ui.Bg;
+        Ui.DarkTitleBar(this);
+        _send.Margin = new Thickness(8, 0, 0, 0);
 
         _scroll = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
@@ -54,7 +58,7 @@ public class ChatWindow : Window
         var hint = new TextBlock
         {
             Text = "Напишіть адміністратору — відповідь з'явиться тут.",
-            Foreground = Brushes.DimGray, FontSize = 12, Margin = new Thickness(10, 8, 10, 0), TextWrapping = TextWrapping.Wrap
+            Foreground = Ui.Muted, FontSize = 12, Margin = new Thickness(10, 8, 10, 0), TextWrapping = TextWrapping.Wrap
         };
         DockPanel.SetDock(hint, Dock.Top);
         DockPanel.SetDock(inputRow, Dock.Bottom);
@@ -88,21 +92,23 @@ public class ChatWindow : Window
         MarkRead();
     }
 
-    /// <summary>Новий стан переписки від агента. Нова відповідь адміністратора відкриває вікно без фокуса.</summary>
+    /// <summary>Новий стан переписки від агента. Про нову відповідь адміністратора — сповіщення в кутку.</summary>
     public static void SetLines(List<ChatLine>? lines)
     {
         _lines = lines ?? new List<ChatLine>();
         var adminCount = _lines.Count(l => l.FromAdmin);
-        if (adminCount < _seenAdminMessages) _seenAdminMessages = 0;     // новий сеанс
-        var hasNew = adminCount > _seenAdminMessages;
+        if (adminCount < _seenAdminMessages) _seenAdminMessages = 0;       // новий сеанс
+        if (adminCount < _notifiedAdminMessages) _notifiedAdminMessages = 0;
 
-        if (hasNew && (_instance == null || !_instance.IsVisible))
+        // Сповіщення — лише якщо чат зараз не перед очима і про цю відповідь ще не сповіщали
+        if (adminCount > _notifiedAdminMessages && _instance is not { IsVisible: true })
         {
-            _instance ??= new ChatWindow();
-            _instance.ShowActivated = false;      // не забирати фокус у гри
-            _instance.Show();
-            _instance.ShowActivated = true;
+            var last = _lines.Last(l => l.FromAdmin);
+            var more = adminCount - _seenAdminMessages;   // усі ще не прочитані
+            Toasts.Notify(more > 1 ? $"Адміністратор · нових повідомлень: {more}" : "Повідомлення від адміністратора",
+                last.Text, Toasts.Kind.Chat, 15, Open);
         }
+        _notifiedAdminMessages = adminCount;
         _instance?.Render();
 
         Unread = adminCount - _seenAdminMessages;
@@ -115,6 +121,7 @@ public class ChatWindow : Window
     {
         _lines = [];
         _seenAdminMessages = 0;
+        _notifiedAdminMessages = 0;
         Unread = 0;
         UnreadChanged?.Invoke();
         if (_instance != null)
@@ -138,7 +145,7 @@ public class ChatWindow : Window
     {
         _list.Children.Clear();
         if (_lines.Count == 0)
-            _list.Children.Add(new TextBlock { Text = "Повідомлень ще немає.", Foreground = Brushes.Gray, Margin = new Thickness(0, 10, 0, 0) });
+            _list.Children.Add(new TextBlock { Text = "Повідомлень ще немає.", Foreground = Ui.Muted, Margin = new Thickness(0, 10, 0, 0) });
 
         foreach (var line in _lines)
         {
@@ -148,20 +155,20 @@ public class ChatWindow : Window
                 Padding = new Thickness(10, 6, 10, 6),
                 Margin = new Thickness(line.FromAdmin ? 0 : 50, 4, line.FromAdmin ? 50 : 0, 4),
                 HorizontalAlignment = line.FromAdmin ? HorizontalAlignment.Left : HorizontalAlignment.Right,
-                Background = line.FromAdmin ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x63, 0x66, 0xF1)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xE7, 0xE5, 0xE4)),
+                Background = line.FromAdmin ? Ui.Surface : Ui.Accent,
+                BorderBrush = Ui.Border,
                 BorderThickness = new Thickness(line.FromAdmin ? 1 : 0)
             };
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock
             {
                 Text = $"{(line.FromAdmin ? "Адміністратор" : "Ви")} · {line.At.ToLocalTime():HH:mm}",
-                FontSize = 11, Foreground = line.FromAdmin ? Brushes.Gray : new SolidColorBrush(Color.FromRgb(0xE0, 0xE7, 0xFF))
+                FontSize = 11, Foreground = line.FromAdmin ? Ui.Muted : Ui.Brush(0xE0, 0xE7, 0xFF)
             });
             panel.Children.Add(new TextBlock
             {
                 Text = line.Text, FontSize = 14, TextWrapping = TextWrapping.Wrap,
-                Foreground = line.FromAdmin ? Brushes.Black : Brushes.White
+                Foreground = line.FromAdmin ? Ui.Text : Brushes.White
             });
             bubble.Child = panel;
             _list.Children.Add(bubble);

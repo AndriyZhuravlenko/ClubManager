@@ -16,9 +16,9 @@ public class LockWindow : Window
 {
     private readonly TextBlock _clock = new() { FontSize = 64, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 24) };
     private readonly TextBlock _note = new() { FontSize = 20, Foreground = new SolidColorBrush(Color.FromRgb(0xFA, 0xC7, 0x75)), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 24, 0, 0), MaxWidth = 600 };
-    private readonly TextBox _login = new() { FontSize = 18, Padding = new Thickness(6) };
-    private readonly PasswordBox _password = new() { FontSize = 18, Padding = new Thickness(6) };
-    private readonly Button _loginButton = new() { Content = "Увійти", FontSize = 18, Padding = new Thickness(6), Margin = new Thickness(0, 16, 0, 0), IsDefault = true };
+    private readonly TextBox _login = Ui.Input(new TextBox { FontSize = 18, Padding = new Thickness(10, 7, 10, 7) });
+    private readonly PasswordBox _password = Ui.Input(new PasswordBox { FontSize = 18, Padding = new Thickness(10, 7, 10, 7) });
+    private readonly Button _loginButton = Ui.Button("Увійти", Ui.Kind.Primary, 18);
     private readonly TextBlock _error = new() { FontSize = 15, Foreground = new SolidColorBrush(Color.FromRgb(0xF0, 0x95, 0x95)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
 
     public LockWindow()
@@ -29,9 +29,19 @@ public class LockWindow : Window
         WindowState = WindowState.Maximized;
         Topmost = true;
         ShowInTaskbar = false;
-        Background = new SolidColorBrush(Color.FromRgb(0x1C, 0x19, 0x17));
+        Background = new LinearGradientBrush(Color.FromRgb(0x0F, 0x11, 0x15), Color.FromRgb(0x1E, 0x1B, 0x4B), 60);
+        _loginButton.Padding = new Thickness(10);
+        _loginButton.Margin = new Thickness(0, 18, 0, 0);
+        _loginButton.IsDefault = true;
+        _loginButton.Focusable = true;
 
         var form = new StackPanel { Width = 340 };
+        var card = new Border
+        {
+            Child = form, Background = Ui.Brush(0x18, 0x1B, 0x21, 0xCC), CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(28, 18, 28, 24), BorderBrush = Ui.Border, BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
         form.Children.Add(Label("Логін"));
         form.Children.Add(_login);
         form.Children.Add(Label("Пароль"));
@@ -43,7 +53,7 @@ public class LockWindow : Window
         panel.Children.Add(_clock);
         panel.Children.Add(new TextBlock { Text = "Робоче місце вільне", FontSize = 40, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = "Увійдіть у свій обліковий запис або зверніться до адміністратора", FontSize = 18, Foreground = Brushes.LightGray, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 28) });
-        panel.Children.Add(form);
+        panel.Children.Add(card);
         panel.Children.Add(_note);
         Content = panel;
 

@@ -306,20 +306,33 @@ public class AssistantService(IModelClient gemini, AppDb db, ConnectionRegistry 
             // ----- дії: лише пропозиція, виконання після підтвердження -----
             case "pc_command": return ProposeCommand(a, conv, confirmations);
             case "start_guest_session": return await ProposeStartAsync(a, conv, confirmations, ct);
-            case "extend_session":
+            case "change_session_time":
             {
                 if (FindPc(Str(a, "pc"), out var pcError) is not { } pc) return Error(pcError!);
-                if (IntArg(a, "minutes") is not int minutes || minutes < 1 || minutes > 1440) return Error("Тривалість: від 1 до 1440 хв.");
-                return Propose(conv, confirmations, "extendSession", $"Подовжити сеанс на «{pc.DisplayName}» на {minutes} хв",
-                    new JsonObject { ["pcId"] = pc.Id, ["minutes"] = minutes });
+                if (IntArg(a, "minutes") is not int minutes || minutes == 0 || Math.Abs(minutes) > 1440)
+                    return Error("Кількість хвилин: від 1 до 1440, зі знаком «+» чи «−».");
+                var session = await db.Sessions.FirstOrDefaultAsync(s => s.PcId == pc.Id && s.ClosedAt == null, ct);
+                if (session == null) return Error($"На ПК «{pc.DisplayName}» немає сеансу.");
+                if (session.ServiceAdmin != null) return Error("Службовий сеанс не обмежений у часі.");
+                var reason = Str(a, "reason");
+                var who = session.ClientId is { } cid ? $" (баланс клієнта «{(await db.Clients.FindAsync([cid], ct))?.Login}»)" : "";
+                return Propose(conv, confirmations, "adjustTime",
+                    $"{(minutes > 0 ? "Додати" : "Відняти")} {Math.Abs(minutes)} хв — «{pc.DisplayName}»{who}{(reason != null ? $". Причина: {reason}" : "")}",
+                    new JsonObject { ["pcId"] = pc.Id, ["minutes"] = minutes, ["reason"] = reason });
             }
             case "end_session": return await ProposeEndAsync(a, conv, confirmations, ct);
-            case "top_up_client":
+            case "change_client_balance":
             {
                 if (await FindClientAsync(Str(a, "login"), ct) is not { } client) return Error($"Клієнта «{Str(a, "login")}» не знайдено.");
-                if (IntArg(a, "minutes") is not int minutes || minutes < 1 || minutes > 10000) return Error("Поповнення: від 1 до 10000 хв.");
-                return Propose(conv, confirmations, "topUp", $"Поповнити баланс клієнта «{client.Login}» на {minutes} хв",
-                    new JsonObject { ["clientId"] = client.Id, ["minutes"] = minutes });
+                if (IntArg(a, "minutes") is not int minutes || minutes == 0 || Math.Abs(minutes) > 10000)
+                    return Error("Кількість хвилин: від 1 до 10000, зі знаком «+» чи «−».");
+                if (client.BalanceMinutes + minutes < 0)
+                    return Error($"На балансі «{client.Login}» лише {client.BalanceMinutes} хв — зняти можна не більше.");
+                var reason = Str(a, "reason");
+                return Propose(conv, confirmations, "adjustBalance",
+                    $"{(minutes > 0 ? "Поповнити баланс" : "Зняти з балансу")} клієнта «{client.Login}»: {Math.Abs(minutes)} хв" +
+                    (reason != null ? $". Причина: {reason}" : ""),
+                    new JsonObject { ["clientId"] = client.Id, ["minutes"] = minutes, ["reason"] = reason });
             }
             case "set_client_blocked":
             {

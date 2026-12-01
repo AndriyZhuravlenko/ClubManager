@@ -73,7 +73,8 @@ public class TopUp
     public int ClientId { get; set; }
     public int Minutes { get; set; }
     public DateTime At { get; set; }
-    public string? Actor { get; set; }               // адміністратор, який поповнив
+    public string? Actor { get; set; }               // адміністратор, який змінив баланс
+    public string? Reason { get; set; }              // причина (необов'язково), напр. «порушення правил»
 }
 
 /// <summary>Програма в чорному списку (закривається завжди, крім службових сеансів).</summary>

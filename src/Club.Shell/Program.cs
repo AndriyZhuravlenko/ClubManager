@@ -62,6 +62,7 @@ public static class Program
             Application.Current.Dispatcher.Invoke(() =>
             {
                 _timer.Hide();
+                Toasts.Clear();
                 _lock.ShowLocked("Немає зв'язку з агентом. Зверніться до адміністратора.");
             });
             await Task.Delay(2000);
@@ -76,6 +77,7 @@ public static class Program
     private static void Apply(ShellMessage m)
     {
         if (m.Apps != null) LauncherWindow.SetApps(m.Apps);
+        var wasUnlocked = _wasUnlocked && !_firstMessage;
 
         // Очищення профілю: після завершення звичайного (не службового) сеансу, а також
         // одразу після запуску оболонки в заблокованому стані (якщо попередній сеанс обірвався)
@@ -86,18 +88,23 @@ public static class Program
         if (!m.Locked) _lastKind = m.Kind;
 
         // Якщо ПК заблоковано — текст повідомлення показуємо на екрані блокування,
-        // якщо розблоковано — окремим вікном поверх гри.
+        // якщо розблоковано — сповіщенням у кутку екрана (не забирає фокус у гри).
         if (m.Locked)
         {
             _timer.Hide();
             LauncherWindow.HideIfOpen();
             ChatWindow.Reset();
+            Toasts.Clear();
             _lock.ShowLocked(m.Text);
         }
         else
         {
             _lock.Unlock();
             _timer.Start(m.SessionEndsAt, m.Kind);
+            if (!wasUnlocked)
+                Toasts.Notify("Робоче місце відкрито",
+                    "Таймер — угорі праворуч. Наведіть на нього мишу: там кнопки «Програми», «Чат» і «Завершити».",
+                    Toasts.Kind.Ok, 8);
             ChatWindow.SetLines(m.Chat);
             if (!string.IsNullOrWhiteSpace(m.Text)) MessageWindow.ShowText(m.Text);
         }

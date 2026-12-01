@@ -17,6 +17,17 @@ public class TimerWindow : Window
 {
     private readonly TextBlock _text = new() { FontSize = 15, Foreground = Brushes.White, Margin = new Thickness(10, 5, 10, 5), VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
+    // Значок непрочитаних відповідей адміністратора — видно й тоді, коли таймер згорнутий
+    private readonly Border _badge = new()
+    {
+        Background = Ui.Danger, CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 1),
+        Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
+        Cursor = System.Windows.Input.Cursors.Hand,
+        ToolTip = "Нове повідомлення від адміністратора — натисніть «Чат»"
+    };
+    private readonly TextBlock _badgeText = new() { Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold };
+    // Попередження «залишилось 10 / 1 хв» (за 5 хв попереджає сервер)
+    private bool _warned10, _warned1;
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromSeconds(1.5) };
     private double? _anchorRight;   // правий край вікна: при розгортанні вікно росте ліворуч, не виходячи за екран
     private readonly Border _border;
@@ -42,19 +53,29 @@ public class TimerWindow : Window
         Background = Brushes.Transparent;
         AllowsTransparency = true;
 
-        var finish = new Button { Content = "Завершити", FontSize = 13, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 4, 8, 4), Focusable = false };
+        var finish = Ui.Button("Завершити", Ui.Kind.Danger);
+        finish.Padding = new Thickness(10, 3, 10, 3);
+        finish.Margin = new Thickness(0, 5, 8, 5);
         finish.Click += async (_, _) => await FinishAsync();
 
-        var apps = new Button { Content = "Програми", FontSize = 13, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 4, 6, 4), Focusable = false };
+        var apps = Ui.Button("Програми", Ui.Kind.Primary);
+        apps.Padding = new Thickness(10, 3, 10, 3);
+        apps.Margin = new Thickness(0, 5, 6, 5);
         apps.Click += (_, _) => LauncherWindow.ShowLauncher();
 
         // Чат з адміністратором; число — непрочитані відповіді
-        var chat = new Button { Content = "Чат", FontSize = 13, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 4, 6, 4), Focusable = false };
+        var chat = Ui.Button("Чат");
+        chat.Padding = new Thickness(10, 3, 10, 3);
+        chat.Margin = new Thickness(0, 5, 6, 5);
         chat.Click += (_, _) => ChatWindow.Open();
+        _badge.Child = _badgeText;
+        _badge.MouseLeftButtonDown += (_, e) => { e.Handled = true; ChatWindow.Open(); };   // Down, щоб не почалося перетягування таймера
         ChatWindow.UnreadChanged += () =>
         {
-            chat.Content = ChatWindow.Unread > 0 ? $"Чат ({ChatWindow.Unread})" : "Чат";
-            if (ChatWindow.Unread > 0) Expand(true);       // помітно показати, що є відповідь
+            var n = ChatWindow.Unread;
+            chat.Content = n > 0 ? $"Чат ({n})" : "Чат";
+            _badgeText.Text = $"💬 {n}";
+            _badge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         };
 
         _buttons.Children.Add(apps);
@@ -63,13 +84,16 @@ public class TimerWindow : Window
 
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(_text);
+        row.Children.Add(_badge);
         row.Children.Add(_buttons);
 
         _border = new Border
         {
             Child = row,
-            CornerRadius = new CornerRadius(6),
-            Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x1C, 0x19, 0x17)),
+            CornerRadius = new CornerRadius(10),
+            Background = NormalBg,
+            BorderBrush = Ui.Brush(0xFF, 0xFF, 0xFF, 0x22),
+            BorderThickness = new Thickness(1),
             Cursor = System.Windows.Input.Cursors.SizeAll,
             ToolTip = "Наведіть, щоб побачити кнопки. Перетягніть, щоб перемістити."
         };
@@ -107,8 +131,18 @@ public class TimerWindow : Window
         return false;
     }
 
+    private static readonly Brush NormalBg = Ui.Brush(0x18, 0x1B, 0x21, 0xDD);
+    private static readonly Brush LowBg = Ui.Brush(0xA3, 0x2D, 0x2D, 0xE6);
+
     public void Start(DateTime? endsAtUtc, SessionKind kind)
     {
+        // Попередження, поріг яких уже пройдено на початку (напр., сеанс на 5 хв), не показуємо
+        if (endsAtUtc != _endsAtUtc || kind != _kind)
+        {
+            var left = endsAtUtc - DateTime.UtcNow;
+            _warned10 = left != null && left <= TimeSpan.FromMinutes(10.1);
+            _warned1 = left != null && left <= TimeSpan.FromMinutes(1.1);
+        }
         _endsAtUtc = endsAtUtc;
         _kind = kind;
         _idleWarned = false;
@@ -136,10 +170,27 @@ public class TimerWindow : Window
         _text.Text = "Залишилось " + (left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"mm\:ss"));
 
         // Останні 5 хвилин — червоний фон
-        _border.Background = left <= TimeSpan.FromMinutes(5)
-            ? new SolidColorBrush(Color.FromArgb(0xDD, 0xA3, 0x2D, 0x2D))
-            : new SolidColorBrush(Color.FromArgb(0xCC, 0x1C, 0x19, 0x17));
+        _border.Background = left <= TimeSpan.FromMinutes(5) ? LowBg : NormalBg;
+
+        // Адміністратор додав час — попередження знову актуальні
+        if (left > TimeSpan.FromMinutes(10.5)) _warned10 = false;
+        if (left > TimeSpan.FromMinutes(1.5)) _warned1 = false;
+
+        if (!_warned10 && left <= TimeSpan.FromMinutes(10))
+        {
+            _warned10 = true;
+            Toasts.Notify("Залишилось 10 хвилин", TimeHint(), Toasts.Kind.Warn, 10);
+        }
+        if (!_warned1 && left <= TimeSpan.FromMinutes(1) && left > TimeSpan.Zero)
+        {
+            _warned1 = true;
+            Toasts.Notify("Залишилась 1 хвилина", "Збережіть роботу — після завершення сеансу робоче місце буде заблоковано.", Toasts.Kind.Error, 30);
+        }
     }
+
+    private string TimeHint() => _kind == SessionKind.Client
+        ? "Збережіть роботу. Щоб продовжити, поповніть баланс в адміністратора."
+        : "Збережіть роботу. Щоб продовжити, зверніться до адміністратора.";
 
     /// <summary>
     /// Якщо користувач довго нічого не робить (пішов або заблокував Windows через Win+L),
@@ -159,7 +210,7 @@ public class TimerWindow : Window
         if (!_idleWarned)
         {
             _idleWarned = true;
-            MessageWindow.ShowText("Ви неактивні майже 30 хвилин. Якщо не продовжите роботу, через 1 хвилину сеанс буде завершено.");
+            Toasts.Notify("Ви тут?", "Ви неактивні майже 30 хвилин. Поворушіть мишею, інакше через 1 хвилину сеанс буде завершено.", Toasts.Kind.Warn, 60);
         }
 
         if (idle >= IdleLimit)
@@ -197,13 +248,11 @@ public class TimerWindow : Window
             SessionKind.Service => "Завершити службовий сеанс?",
             _ => "Завершити сеанс?"
         };
-        var answer = MessageBox.Show(this, question, "Завершення сеансу", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!Ui.Confirm("Завершення сеансу", question, "Завершити", danger: true)) return;
 
         var result = await AgentClient.SendAsync(new ShellRequest("logout"));
         if (!result.Ok)
-            MessageBox.Show(this, result.Error ?? "Не вдалося завершити сеанс", "Помилка",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            Toasts.Notify("Не вдалося завершити сеанс", result.Error ?? "Спробуйте ще раз або зверніться до адміністратора", Toasts.Kind.Error, 10);
     }
 
     // Спочатку — правий верхній кут; далі вікно тримає свій правий край на місці

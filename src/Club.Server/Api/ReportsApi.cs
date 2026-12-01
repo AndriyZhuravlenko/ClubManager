@@ -58,7 +58,9 @@ public static partial class ReportsApi
                 ByKind = clipped.GroupBy(x => KindName(x.Session))
                     .Select(g => new { Kind = g.Key, Count = g.Count(), Hours = Math.Round(g.Sum(x => x.Minutes) / 60, 1) }),
                 ChargedMinutes = sessions.Where(s => s.ClosedAt >= from && s.ClosedAt < to).Sum(s => s.ChargedMinutes),
-                TopUpMinutes = topUps.Sum(t => t.Minutes),
+                TopUpMinutes = topUps.Where(t => t.Minutes > 0).Sum(t => t.Minutes),
+                // Штрафи й виправлення — окремо, щоб не зменшувати суму поповнень
+                DeductedMinutes = -topUps.Where(t => t.Minutes < 0).Sum(t => t.Minutes),
                 AvgSessionMinutes = clipped.Count > 0 ? Math.Round(clipped.Average(x => x.Minutes), 1) : 0
             };
 
@@ -114,7 +116,8 @@ public static partial class ReportsApi
             {
                 Login = login,
                 Actions = events.Count(e => e.Actor == login),
-                TopUpMinutes = topUps.Where(t => t.Actor == login).Sum(t => t.Minutes),
+                TopUpMinutes = topUps.Where(t => t.Actor == login && t.Minutes > 0).Sum(t => t.Minutes),
+                DeductedMinutes = -topUps.Where(t => t.Actor == login && t.Minutes < 0).Sum(t => t.Minutes),
                 ServiceHours = Math.Round(clipped.Where(x => x.Session.ServiceAdmin == login).Sum(x => x.Minutes) / 60, 1)
             }).OrderByDescending(a => a.Actions);
 
@@ -148,7 +151,17 @@ public static partial class ReportsApi
                 Reconnects = Stats(reconnectSec)
             };
 
-            return Results.Ok(new { summary, pcStats, hourly, clientStats, adminStats, violations, measurements });
+            // Зняття хвилин (штрафи, виправлення) з причинами
+            var deductions = topUps.Where(t => t.Minutes < 0).OrderByDescending(t => t.At).Select(t => new
+            {
+                t.At,
+                Client = clients.TryGetValue(t.ClientId, out var l) ? l : $"#{t.ClientId} (видалено)",
+                Minutes = -t.Minutes,
+                t.Actor,
+                t.Reason
+            });
+
+            return Results.Ok(new { summary, pcStats, hourly, clientStats, adminStats, violations, measurements, deductions });
         }).RequireAuthorization("Owner");
     }
 

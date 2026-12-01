@@ -6,31 +6,44 @@
 <script>
   // Усередині панелі (вкладка «Звіти») власний заголовок і посилання назад не потрібні
   if (window.self !== window.top) document.documentElement.classList.add('embed');
+  // Тема та сама, що й у панелі (зберігається в браузері)
+  function setTheme(dark) {
+    if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+  }
+  try { setTheme(localStorage.getItem('club.theme') === 'dark'); } catch {}
 </script>
 <style>
+  :root { --bg: #f5f5f4; --surface: #fff; --surface-2: #fafaf9; --text: #1c1917; --muted: #78716c; --border: #e7e5e4;
+          --bar: #3b82f6; --link: #4338ca; color-scheme: light; }
+  [data-theme="dark"] { --bg: #0f1115; --surface: #181b21; --surface-2: #1e222a; --text: #e7e9ee; --muted: #8b93a1;
+          --border: #2b313b; --bar: #60a5fa; --link: #a5b4fc; color-scheme: dark; }
   html.embed header { display: none; }
   html.embed body { margin: 0; }
-  body { font-family: Segoe UI, Arial, sans-serif; margin: 24px; background: #f5f5f4; color: #1c1917; }
+  body { font-family: Segoe UI, Arial, sans-serif; margin: 24px; background: var(--bg); color: var(--text); }
+  a { color: var(--link); }
   header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
   h1 { font-size: 22px; margin: 0; }
   h2 { font-size: 17px; margin: 28px 0 10px; }
-  table { border-collapse: collapse; width: 100%; background: #fff; }
-  th, td { border-bottom: 1px solid #e7e5e4; padding: 7px 10px; text-align: left; font-size: 14px; }
-  th { background: #fafaf9; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 10px; overflow: hidden; }
+  th, td { border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: left; font-size: 14px; }
+  th { background: var(--surface-2); font-weight: 600; }
   td.num, th.num { text-align: right; }
-  .muted { color: #78716c; font-size: 12px; }
+  input, select, button { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-family: inherit; }
+  button { cursor: pointer; }
+  .muted { color: var(--muted); font-size: 12px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-  .card { background: #fff; border-radius: 8px; padding: 12px 14px; }
+  .card { background: var(--surface); border-radius: 10px; padding: 12px 14px; }
   .card .v { font-size: 24px; font-weight: 600; }
-  .card .l { font-size: 12px; color: #78716c; }
-  .bar { background: #3b82f6; height: 14px; border-radius: 3px; min-width: 1px; }
+  .card .l { font-size: 12px; color: var(--muted); }
+  .bar { background: var(--bar); height: 14px; border-radius: 3px; min-width: 1px; }
   .barcell { width: 45%; }
-  .hours { display: flex; align-items: flex-end; gap: 3px; height: 160px; background: #fff; padding: 12px 12px 0; border-radius: 8px; }
+  .hours { display: flex; align-items: flex-end; gap: 3px; height: 160px; background: var(--surface); padding: 12px 12px 0; border-radius: 10px; }
   .hours div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-  .hours .col { width: 100%; background: #3b82f6; border-radius: 3px 3px 0 0; }
-  .hours .lbl { font-size: 11px; color: #78716c; padding: 4px 0; }
+  .hours .col { width: 100%; background: var(--bar); border-radius: 3px 3px 0 0; }
+  .hours .lbl { font-size: 11px; color: var(--muted); padding: 4px 0; }
   .controls { display: flex; gap: 10px; align-items: center; }
-  @media print { .controls, header a { display: none; } body { background: #fff; } }
+  @media print { .controls, header a { display: none; } body { background: #fff; color: #000; } }
 </style>
 </head>
 <body>
@@ -99,6 +112,7 @@ async function load() {
       ${card(s.avgSessionMinutes, 'хв — середній сеанс')}
       ${card(s.chargedMinutes, 'хв списано з балансів')}
       ${card(s.topUpMinutes, 'хв поповнено')}
+      ${card(s.deductedMinutes, 'хв знято (штрафи, виправлення)')}
     </div>
     <p class="muted">За видами: ${esc(kinds)}</p>
 
@@ -120,8 +134,16 @@ async function load() {
     ${table(['Клієнт', 'Сеансів', 'Списано, хв'], d.clientStats.map(c => [esc(c.login), c.sessions, c.chargedMinutes]), [1, 2])}
 
     <h2>Адміністратори</h2>
-    ${table(['Логін', 'Дій у журналі', 'Поповнено, хв', 'Службові сеанси, год'],
-      d.adminStats.map(a => [esc(a.login), a.actions, a.topUpMinutes, a.serviceHours]), [1, 2, 3])}
+    ${table(['Логін', 'Дій у журналі', 'Поповнено, хв', 'Знято, хв', 'Службові сеанси, год'],
+      d.adminStats.map(a => [esc(a.login), a.actions, a.topUpMinutes, a.deductedMinutes, a.serviceHours]), [1, 2, 3, 4])}
+
+    <h2>Зняття хвилин з балансів</h2>
+    ${d.deductions.length
+      ? table(['Час', 'Клієнт', 'Знято, хв', 'Адміністратор', 'Причина'],
+          d.deductions.map(x => [new Date(x.at).toLocaleString('uk-UA'), esc(x.client), x.minutes, esc(x.actor || '—'),
+                                 x.reason ? esc(x.reason) : '<span class="muted">не вказано</span>']), [2])
+      : '<p class="muted">За період хвилини з балансів не знімались.</p>'}
+    <p class="muted">Зміни часу гостьових сеансів записуються в журнал подій.</p>
 
     <h2>Контроль програм</h2>
     <p>Закрито недозволених програм: <b>${d.violations.closed}</b> · помічено в режимі спостереження: <b>${d.violations.seen}</b></p>

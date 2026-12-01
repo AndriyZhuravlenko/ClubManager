@@ -20,6 +20,8 @@ public record NewAppRequest(string? Name, string? Path);
 public record EnforceRequest(bool Enforce);
 public record BlockRequestPattern(string? Pattern);
 public record AppPathRequest(string? Path);
+/// <summary>Зміна часу чи балансу: Minutes &gt; 0 — додати, &lt; 0 — відняти.</summary>
+public record AdjustRequest(int Minutes, string? Reason, bool Notify = true);
 public record PcChatRequest(string? Text);
 public record AppLaunchRequest(int AppId);
 
@@ -76,6 +78,10 @@ public static class AdminApi
 
         api.MapPost("/pcs/{id:int}/session/extend", async (int id, MinutesRequest req, SessionService sessions, ClaimsPrincipal user) =>
             ToResult(await sessions.ExtendAsync(id, req.Minutes, user.Identity!.Name)));
+
+        // Змінити час сеансу: додати чи відняти (штраф); для клієнта змінюється баланс
+        api.MapPost("/pcs/{id:int}/session/adjust", async (int id, AdjustRequest req, SessionService sessions, ClaimsPrincipal user) =>
+            ToResult(await sessions.AdjustTimeAsync(id, req.Minutes, req.Reason, req.Notify, user.Identity!.Name)));
 
         api.MapPost("/pcs/{id:int}/session/end", async (int id, SessionService sessions, ClaimsPrincipal user) =>
             ToResult(await sessions.EndAsync(id, "Завершено адміністратором", user.Identity!.Name)));
@@ -255,6 +261,10 @@ public static class AdminApi
             }
             return Results.Ok();
         });
+
+        // Змінити баланс клієнта: поповнити або зняти хвилини
+        api.MapPost("/clients/{id:int}/balance", async (int id, AdjustRequest req, SessionService sessions, ClaimsPrincipal user) =>
+            ToResult(await sessions.AdjustBalanceAsync(id, req.Minutes, req.Reason, req.Notify, user.Identity!.Name)));
 
         api.MapPost("/clients/{id:int}/topup", async (int id, MinutesRequest req, SessionService sessions, ClaimsPrincipal user) =>
             ToResult(await sessions.TopUpAsync(id, req.Minutes, user.Identity!.Name)));

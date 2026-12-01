@@ -57,6 +57,7 @@ public class AppDb(DbContextOptions<AppDb> options, Club.Server.Services.PanelNo
         AddColumnIfMissing("Sessions", "LockedAt", "TEXT NULL");
         AddColumnIfMissing("Sessions", "PausedSeconds", "INTEGER NOT NULL DEFAULT 0");
         AddColumnIfMissing("Pcs", "AgentVersion", "TEXT NULL");
+        AddColumnIfMissing("TopUps", "Reason", "TEXT NULL");
 
         // Індекси для наявних баз (у нових їх створює EnsureCreated з тими самими назвами)
         Database.ExecuteSqlRaw("""

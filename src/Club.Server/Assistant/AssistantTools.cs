@@ -11,7 +11,7 @@ public static class AssistantTools
 {
     // Дії, що змінюють стан системи: виконуються лише після кнопки «Так» у чаті
     public static readonly HashSet<string> NeedConfirmation =
-        ["pc_command", "start_guest_session", "extend_session", "end_session", "top_up_client", "set_client_blocked", "add_blocked_app",
+        ["pc_command", "start_guest_session", "change_session_time", "end_session", "change_client_balance", "set_client_blocked", "add_blocked_app",
          "close_app", "launch_app"];
 
     public static JsonArray Declarations(bool isOwner)
@@ -64,12 +64,18 @@ public static class AssistantTools
             Fn("start_guest_session", "Запропонувати гостьовий сеанс на вільних ПК. Виконається після підтвердження.",
                 Props(("pcs", Arr("Назви ПК; 'all_free' — усі вільні ПК у мережі")), ("minutes", Int("Тривалість, хв (1–1440)"))),
                 "pcs", "minutes"),
-            Fn("extend_session", "Запропонувати подовжити гостьовий сеанс на ПК. Виконається після підтвердження.",
-                Props(("pc", Str("Назва ПК")), ("minutes", Int("На скільки хвилин"))), "pc", "minutes"),
+            Fn("change_session_time",
+                "Запропонувати змінити час сеансу на ПК: додати (minutes > 0) або відняти (minutes < 0, напр. штраф). " +
+                "Для клієнтського сеансу змінюється баланс клієнта. Виконається після підтвердження.",
+                Props(("pc", Str("Назва ПК")), ("minutes", Int("Скільки хвилин: додатне число — додати, від'ємне — відняти")),
+                      ("reason", Str("Причина, якщо адміністратор її назвав (необов'язково)"))), "pc", "minutes"),
             Fn("end_session", "Запропонувати завершити сеанси на ПК. Виконається після підтвердження.",
                 Props(("pcs", Arr("Назви ПК; 'all_busy' — усі ПК із сеансом"))), "pcs"),
-            Fn("top_up_client", "Запропонувати поповнити баланс клієнта (у хвилинах). Виконається після підтвердження.",
-                Props(("login", Str("Логін клієнта")), ("minutes", Int("Скільки хвилин додати (1–10000)"))), "login", "minutes"),
+            Fn("change_client_balance",
+                "Запропонувати змінити баланс клієнта в хвилинах: поповнити (minutes > 0) або зняти (minutes < 0, штраф чи виправлення). " +
+                "Якщо клієнт зараз за ПК, його сеанс зміниться одразу. Виконається після підтвердження.",
+                Props(("login", Str("Логін клієнта")), ("minutes", Int("Додатне — поповнити, від'ємне — зняти")),
+                      ("reason", Str("Причина, якщо адміністратор її назвав (необов'язково)"))), "login", "minutes"),
             Fn("set_client_blocked", "Запропонувати заблокувати або розблокувати обліковий запис клієнта. Виконається після підтвердження.",
                 Props(("login", Str("Логін клієнта")), ("blocked", Bool("true — заблокувати, false — розблокувати"))), "login", "blocked"),
             Fn("close_app", "Запропонувати закрити запущену програму на ПК (усі її вікна й процеси). Виконається після підтвердження.",

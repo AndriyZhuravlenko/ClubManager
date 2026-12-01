@@ -211,6 +211,80 @@ public sealed class SessionServiceTests : IDisposable
         Assert.NotNull(await _sessions.ExtendAsync(_pc1, 10, "admin"));
     }
 
+    // --- зміна часу й балансу (штрафи) ---
+
+    [Fact]
+    public async Task Guest_time_can_be_reduced()
+    {
+        await _sessions.StartAsync(_pc1, 60, "admin");
+        var before = Active(_pc1).EndsAt;
+
+        Assert.Null(await _sessions.AdjustTimeAsync(_pc1, -15, "порушення", notify: true, "admin"));
+
+        Assert.Equal(before.AddMinutes(-15), Active(_pc1).EndsAt);
+        Assert.Contains(_db.Events, e => e.Text.Contains("−15") && e.Text.Contains("порушення"));
+        var message = _hub.Sent.Where(m => m.Target == "conn-1" && m.Method == HubMethods.Command)
+            .Select(m => (AgentCommand)m.Args[0]!).Last(c => c.Type == CommandType.ShowMessage);
+        Assert.Contains("−15", message.Text);
+    }
+
+    [Fact]
+    public async Task Penalty_on_client_session_is_taken_from_balance()
+    {
+        await _sessions.ClientLoginAsync(_pc1, "ivan", "1111");
+        var endsBefore = Active(_pc1).EndsAt;
+
+        Assert.Null(await _sessions.AdjustTimeAsync(_pc1, -15, "порушення правил", notify: false, "admin"));
+
+        Assert.Equal(45, Ivan.BalanceMinutes);                         // штраф знято з балансу,
+        Assert.Equal(endsBefore.AddMinutes(-15), Active(_pc1).EndsAt); // а таймер скоротився
+        var record = _db.TopUps.Single();
+        Assert.Equal(-15, record.Minutes);
+        Assert.Equal("порушення правил", record.Reason);
+
+        // Після 10 хв гри й завершення: списано 10, штраф не повертається
+        Age(_pc1, TimeSpan.FromMinutes(10) - Margin);
+        await _sessions.EndAsync(_pc1, "тест");
+        Assert.Equal(35, Ivan.BalanceMinutes);
+    }
+
+    [Fact]
+    public async Task Deducting_all_remaining_time_ends_session()
+    {
+        await _sessions.StartAsync(_pc1, 10, "admin");
+
+        Assert.Null(await _sessions.AdjustTimeAsync(_pc1, -30, null, notify: true, "admin"));
+
+        Assert.False(_db.Sessions.Any(s => s.ClosedAt == null));
+        Assert.Equal(CommandType.Lock, LastCommandTo("conn-1").Type);
+    }
+
+    [Fact]
+    public async Task Balance_cannot_go_negative()
+    {
+        Assert.NotNull(await _sessions.AdjustBalanceAsync(Ivan.Id, -61, null, false, "admin"));
+        Assert.Equal(60, Ivan.BalanceMinutes);
+        Assert.Null(await _sessions.AdjustBalanceAsync(Ivan.Id, -60, "виправлення помилки", false, "admin"));
+        Assert.Equal(0, Ivan.BalanceMinutes);
+    }
+
+    [Fact]
+    public async Task Service_session_time_cannot_be_changed()
+    {
+        await _sessions.ClientLoginAsync(_pc1, "boss", "2222");
+        Assert.NotNull(await _sessions.AdjustTimeAsync(_pc1, 10, null, false, "boss"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1441)]
+    [InlineData(-1441)]
+    public async Task Wrong_time_change_is_rejected(int minutes)
+    {
+        await _sessions.StartAsync(_pc1, 60, "admin");
+        Assert.NotNull(await _sessions.AdjustTimeAsync(_pc1, minutes, null, false, "admin"));
+    }
+
     // --- призупинення ---
 
     [Fact]

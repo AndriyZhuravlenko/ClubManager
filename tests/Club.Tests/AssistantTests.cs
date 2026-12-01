@@ -199,12 +199,38 @@ public sealed class AssistantTests : IDisposable
     [Fact]
     public async Task Wrong_values_are_rejected_before_confirmation()
     {
-        _gemini.Call("top_up_client", new JsonObject { ["login"] = "ivan", ["minutes"] = 0 }).Text("Некоректна кількість.");
+        _gemini.Call("change_client_balance", new JsonObject { ["login"] = "ivan", ["minutes"] = 0 }).Text("Некоректна кількість.");
 
         var reply = await Ask("поповни івана на нуль");
 
         Assert.Empty(reply.Confirmations);
         Assert.NotNull(LastFunctionResponse()["error"]);
+    }
+
+    [Fact]
+    public async Task Penalty_is_proposed_as_balance_deduction_with_reason()
+    {
+        _gemini.Call("change_client_balance", new JsonObject { ["login"] = "ivan", ["minutes"] = -15, ["reason"] = "порушення правил" })
+               .Text("Підтвердіть штраф.");
+
+        var reply = await Ask("зніми івану 15 хвилин за порушення правил");
+
+        var c = Assert.Single(reply.Confirmations);
+        Assert.Equal("adjustBalance", c.Kind);
+        Assert.Equal(-15, c.Params["minutes"]!.GetValue<int>());
+        Assert.Equal("порушення правил", c.Params["reason"]!.GetValue<string>());
+        Assert.Contains("Зняти з балансу", c.Title);
+    }
+
+    [Fact]
+    public async Task Cannot_deduct_more_than_balance()
+    {
+        _gemini.Call("change_client_balance", new JsonObject { ["login"] = "ivan", ["minutes"] = -100 }).Text("Не можна.");
+
+        var reply = await Ask("зніми івану 100 хвилин");
+
+        Assert.Empty(reply.Confirmations);
+        Assert.Contains("30", LastFunctionResponse()["error"]!.GetValue<string>());   // на балансі 30 хв
     }
 
     [Fact]

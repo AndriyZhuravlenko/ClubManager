@@ -194,6 +194,82 @@ public class SessionService(AppDb db, AgentCommander commander, LoginThrottle th
         return null;
     }
 
+    /// <summary>
+    /// Змінити час активного сеансу: додати (minutes &gt; 0) або відняти (minutes &lt; 0), напр. штраф.
+    /// Гостьовий сеанс — змінюється таймер; клієнтський — баланс клієнта (таймер підлаштовується сам),
+    /// інакше віднятий час залишився б на балансі й клієнт використав би його наступного разу.
+    /// Якщо часу не залишилось — сеанс завершується. notify — показати користувачу повідомлення.
+    /// </summary>
+    public async Task<string?> AdjustTimeAsync(int pcId, int minutes, string? reason, bool notify, string? actor)
+    {
+        if (minutes == 0 || Math.Abs(minutes) > 1440) return "Кількість хвилин має бути від 1 до 1440";
+        var session = await GetActiveAsync(pcId);
+        if (session == null) return "Немає активного сеансу";
+        if (session.ServiceAdmin != null) return "Службовий сеанс не обмежений у часі";
+        if (session.ClientId is { } clientId) return await AdjustBalanceAsync(clientId, minutes, reason, notify, actor);
+
+        reason = Clean(reason);
+        var left = Remaining(session) + TimeSpan.FromMinutes(minutes);
+        db.Log(pcId, $"Час гостьового сеансу {Signed(minutes)} хв{ReasonText(reason)}", actor);
+        if (left <= TimeSpan.Zero)
+        {
+            await db.SaveChangesAsync();
+            await EndAsync(pcId, $"Час знято адміністратором{ReasonText(reason)}", actor);
+            return null;
+        }
+        await AddTimeAsync(session, minutes);
+        if (notify) await NotifyAsync(pcId, minutes, reason);
+        await db.SaveChangesAsync();
+        return null;
+    }
+
+    /// <summary>
+    /// Змінити баланс клієнта: поповнити або зняти хвилини (штраф, виправлення помилки).
+    /// Якщо клієнт зараз за ПК — його сеанс подовжується чи скорочується на ту саму кількість хвилин.
+    /// </summary>
+    public async Task<string?> AdjustBalanceAsync(int clientId, int minutes, string? reason, bool notify, string? actor)
+    {
+        if (minutes == 0 || Math.Abs(minutes) > 10000) return "Кількість хвилин має бути від 1 до 10000";
+        var client = await db.Clients.FindAsync(clientId);
+        if (client == null) return "Клієнта не знайдено";
+        if (client.BalanceMinutes + minutes < 0)
+            return $"На балансі лише {client.BalanceMinutes} хв — зняти можна не більше";
+
+        reason = Clean(reason);
+        client.BalanceMinutes += minutes;
+        db.TopUps.Add(new TopUp { ClientId = clientId, Minutes = minutes, At = DateTime.UtcNow, Actor = actor, Reason = reason });
+        var session = await db.Sessions.FirstOrDefaultAsync(s => s.ClientId == clientId && s.ClosedAt == null);
+        db.Log(session?.PcId, minutes > 0
+            ? $"Баланс клієнта «{client.Login}» поповнено на {minutes} хв (тепер {client.BalanceMinutes}){ReasonText(reason)}"
+            : $"З балансу клієнта «{client.Login}» знято {-minutes} хв (тепер {client.BalanceMinutes}){ReasonText(reason)}", actor);
+
+        if (session != null)
+        {
+            if (Remaining(session) + TimeSpan.FromMinutes(minutes) <= TimeSpan.Zero)
+            {
+                await db.SaveChangesAsync();
+                await EndAsync(session.PcId, $"Час знято адміністратором{ReasonText(reason)}", actor);
+                return null;
+            }
+            await AddTimeAsync(session, minutes);
+            if (notify) await NotifyAsync(session.PcId, minutes, reason);
+        }
+        await db.SaveChangesAsync();
+        return null;
+    }
+
+    /// <summary>Скільки часу залишилось у сеансі (на паузі час стоїть).</summary>
+    private static TimeSpan Remaining(Session s) => s.EndsAt - (s.LockedAt ?? DateTime.UtcNow);
+
+    private Task NotifyAsync(int pcId, int minutes, string? reason) =>
+        commander.SendAsync(pcId, new AgentCommand(CommandType.ShowMessage,
+            $"Адміністратор змінив ваш час: {Signed(minutes)} хв.{(reason != null ? $" Причина: {reason}" : "")}"));
+
+    private static string Signed(int minutes) => minutes > 0 ? $"+{minutes}" : $"−{-minutes}";
+    private static string? Clean(string? reason) =>
+        string.IsNullOrWhiteSpace(reason) ? null : reason.Trim().Length > 200 ? reason.Trim()[..200] : reason.Trim();
+    private static string ReasonText(string? reason) => reason != null ? $". Причина: {reason}" : "";
+
     /// <summary>Поповнити баланс клієнта. Якщо він зараз грає — сеанс подовжується.</summary>
     public async Task<string?> TopUpAsync(int clientId, int minutes, string? actor)
     {
@@ -201,14 +277,7 @@ public class SessionService(AppDb db, AgentCommander commander, LoginThrottle th
         var client = await db.Clients.FindAsync(clientId);
         if (client == null) return "Клієнта не знайдено";
 
-        client.BalanceMinutes += minutes;
-        db.TopUps.Add(new TopUp { ClientId = clientId, Minutes = minutes, At = DateTime.UtcNow, Actor = actor });
-        var session = await db.Sessions.FirstOrDefaultAsync(s => s.ClientId == clientId && s.ClosedAt == null);
-        if (session != null) await AddTimeAsync(session, minutes);
-
-        db.Log(session?.PcId, $"Баланс клієнта «{client.Login}» поповнено на {minutes} хв (тепер {client.BalanceMinutes})", actor);
-        await db.SaveChangesAsync();
-        return null;
+        return await AdjustBalanceAsync(clientId, minutes, null, false, actor);
     }
 
     private async Task AddTimeAsync(Session session, int minutes)
